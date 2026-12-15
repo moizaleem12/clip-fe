@@ -1,5 +1,5 @@
-.app-shell { --sidebar-width: 88px; }
-.app-shell.nav-expanded { --sidebar-width: 228px; }
+.app-shell { --sidebar-width: 72px; }
+.app-shell.nav-expanded { --sidebar-width: 284px; }
 .workspace-main { margin-left: var(--sidebar-width); transition: margin-left .2s ease; }
 .prompt-home { padding: clamp(65px, 12vh, 140px) 40px 80px; }
 .creation-stage { max-width: 960px; margin: auto; }

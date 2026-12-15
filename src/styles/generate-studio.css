@@ -607,14 +607,6 @@
   border-color: color-mix(in oklch, var(--primary) 50%, var(--border));
 }
 
-.prompt-composer.is-bottom-composer .composer-input-row textarea {
-  min-height: 52px;
-  max-height: 120px;
-  font-size: 14.5px;
-  line-height: 1.5;
-  padding: 4px;
-}
-
 .prompt-composer.is-bottom-composer .attach-button {
   width: 52px;
   height: 52px;

@@ -1,7 +1,9 @@
+import { videoGenerationEnabled } from "@/src/lib/features";
 import { useRef, useState } from "react";
-import { Icon } from "@/src/components/ui/icon";
 import { Button } from "@/src/components/ui/button";
 import { SelectMenu } from "@/src/components/ui/select-menu";
+import { useClipDefaults } from "@/src/lib/use-clip-defaults";
+import { PromptInput } from "./prompt-input";
 import { AttachmentPreview } from "./attachment-preview";
 import { creationOptions, moodOptions, ratioOptions } from "@/src/lib/composer-options";
 import type { BackendAspectRatio, BackendContentStyle } from "@/src/types/api";
@@ -27,8 +29,11 @@ export function PromptComposer({
   const [content, setContent] = useState(initialPrompt);
   const [prevInitialPrompt, setPrevInitialPrompt] = useState(initialPrompt);
   const [file, setFile] = useState<File | null>(null);
-  const [ratio, setRatio] = useState<BackendAspectRatio>("9:16");
-  const [mood, setMood] = useState<BackendContentStyle>("Auto");
+  const defaults = useClipDefaults();
+  const [ratioOverride, setRatio] = useState<BackendAspectRatio>();
+  const [moodOverride, setMood] = useState<BackendContentStyle>();
+  const ratio = ratioOverride ?? defaults.ratio;
+  const mood = moodOverride ?? defaults.mood;
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,13 +53,13 @@ export function PromptComposer({
     const source = text.match(/https?:\/\/[^\s]+/i)?.[0];
     if (file) {
       setError(
-        "Local file uploads are not supported yet. Please paste a video URL or describe your video in text instead.",
+        "Files are preview-only for now. Remove the attachment and paste a YouTube link to create a project.",
       );
       return;
     }
     if (highlights && !source) {
       setError(
-        "Paste a video link (http:// or https://) to find its highlights. Local file uploads are not supported yet.",
+        "Paste a YouTube link to start your project.",
       );
       return;
     }
@@ -115,56 +120,63 @@ export function PromptComposer({
     <div className={`composer-wrap ${variant === "bottom" ? "composer-bottom-dock" : ""}`}>
       <form className={`prompt-composer ${variant === "bottom" ? "is-bottom-composer" : ""}`} onSubmit={event => { event.preventDefault(); void submit(); }}>
         <div className="composer-input-row">
-          <AttachmentPreview file={file} onChoose={() => fileInput.current?.click()} onRemove={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }} />
-          <input ref={fileInput} type="file" className="file-input" tabIndex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" onChange={event => {
-            const next = event.target.files?.[0];
-            if (fileInput.current) fileInput.current.value = "";
-            if (!next) return;
-            setFile(null);
-            setError(
-              "Local file uploads are not supported yet. Please paste a video URL or describe your video in text instead.",
-            );
-          }} />
-          <textarea autoFocus={Boolean(initialPrompt)} aria-label="Your content" aria-describedby={error ? "composer-error" : (variant === "bottom" ? undefined : "composer-note")} aria-invalid={!!error} value={content} maxLength={4000} disabled={isSubmitting} onChange={event => { setContent(event.target.value); setError(""); }} placeholder={highlights ? "Paste a video link or add a video. Tell us which moments you’re looking for…" : "Describe your video, or add an image to bring it to life…"} rows={variant === "bottom" ? 2 : undefined} />
+          <AttachmentPreview
+            file={file}
+            onChoose={() => fileInput.current?.click()}
+            onRemove={() => { setFile(null); setError(""); }}
+          />
+          <input
+            ref={fileInput}
+            type="file"
+            className="file-input"
+            accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm"
+            onChange={event => {
+              const next = event.target.files?.[0];
+              event.target.value = "";
+              if (!next) return;
+              setFile(next);
+              setError("");
+            }}
+          />
+          <PromptInput
+            value={content}
+            disabled={isSubmitting}
+            invalid={!!error}
+            describedBy={error ? "composer-error" : variant === "bottom" ? undefined : "composer-note"}
+            placeholder={highlights ? "Drop a video link or upload a file" : "Describe your video…"}
+            onChange={text => { setContent(text); setError(""); }}
+          />
         </div>
         <div className="composer-toolbar">
           <div className="composer-options">
-            <SelectMenu label="Creation mode" value={mode} options={creationOptions} onChange={next => { onModeChange(next); setFile(null); setRightsConfirmed(false); setError(""); if (fileInput.current) fileInput.current.value = ""; }} />
+            {videoGenerationEnabled && (
+              <SelectMenu label="Creation mode" value={mode} options={creationOptions} onChange={next => { onModeChange(next); setFile(null); setRightsConfirmed(false); setError(""); if (fileInput.current) fileInput.current.value = ""; }} />
+            )}
             {highlights && <SelectMenu label="Highlight mood" value={mood} options={moodOptions} onChange={next => setMood(next as BackendContentStyle)} />}
             <SelectMenu label="Aspect ratio" value={ratio} options={ratioOptions} onChange={next => setRatio(next as BackendAspectRatio)} align="right" />
           </div>
           <Button type="submit" className="composer-submit" disabled={isSubmitting}>
-            {isSubmitting ? "Saving…" : (submitLabel || (variant === "bottom" ? "Generate video" : "Create draft"))} <Icon name="sparkle" size={16} />
+            {isSubmitting ? "Saving…" : (submitLabel || (highlights ? "Generate clips" : variant === "bottom" ? "Generate video" : "Create draft"))}
           </Button>
         </div>
-        {highlights && (
-          <label
-            className="composer-note"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              marginTop: "14px",
-              textAlign: "left",
-              cursor: isSubmitting ? "not-allowed" : "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={rightsConfirmed}
-              disabled={isSubmitting}
-              onChange={event => {
-                setRightsConfirmed(event.target.checked);
-                setError("");
-              }}
-            />
-            <span>I confirm I have permission or rights to process this video URL.</span>
-          </label>
-        )}
       </form>
+      {highlights && (
+        <label className="composer-note composer-confirmation">
+          <input
+            type="checkbox"
+            checked={rightsConfirmed}
+            disabled={isSubmitting}
+            onChange={event => {
+              setRightsConfirmed(event.target.checked);
+              setError("");
+            }}
+          />
+          <span>I confirm I have permission or rights to process this video URL.</span>
+        </label>
+      )}
       {error && <p id="composer-error" className="composer-error" role="alert">{error}</p>}
       {variant !== "bottom" && (
-        <p id="composer-note" className="composer-note">Preview mode · Drafts stay in this session. AI processing isn’t connected yet.</p>
+        <p id="composer-note" className="composer-note">{file ? "Local preview only. File processing is not available yet." : "Your source video will be available in Projects once processing finishes."}</p>
       )}
     </div>
   );

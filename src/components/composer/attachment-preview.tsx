@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/src/components/ui/icon";
 
 type Props = {
@@ -8,6 +8,15 @@ type Props = {
 };
 
 export function AttachmentPreview({ file, onChoose, onRemove }: Props) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const player = video.current;
+    if (!player || !file) return;
+    const url = URL.createObjectURL(file);
+    player.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
   const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
   useEffect(() => {
     if (!file?.type.startsWith("image/")) return;
@@ -33,7 +42,9 @@ export function AttachmentPreview({ file, onChoose, onRemove }: Props) {
   return (
     <div className="attachment-preview" title={file.name}>
       <button type="button" className="attachment-thumbnail" onClick={onChoose} aria-label={`Replace attachment: ${file.name}`}>
-        {imageUrl ? (
+        {file.type.startsWith("video/") ? (
+          <video ref={video} muted playsInline preload="metadata" />
+        ) : imageUrl ? (
           // Local blob URLs are ephemeral previews, not remotely optimized assets.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imageUrl} alt={`Attached image: ${file.name}`} />

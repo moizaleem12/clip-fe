@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useProfile } from "@/src/lib/use-profile";
+import { videoGenerationEnabled } from "@/src/lib/features";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useTheme } from "./use-theme";
 import { Sidebar } from "@/src/components/sidebar/sidebar";
 
 import { PromptComposer } from "@/src/components/composer/prompt-composer";
@@ -7,7 +10,7 @@ import { ProjectLibrary } from "@/src/components/projects/project-library";
 import { GenerateStudio } from "@/src/components/generate/generate-studio";
 import { VideoDetailDialog } from "@/src/components/media/video-detail-dialog";
 import type { PreviewOrigin } from "@/src/components/generate/studio-video-card";
-import { Dialog } from "@/src/components/ui/dialog";
+import { SettingsDialog } from "./settings-dialog";
 import { Icon } from "@/src/components/ui/icon";
 import { ApiClientError, checkHealth, createProject, getProject, listProjects } from "@/src/lib/api-client";
 import {
@@ -19,13 +22,14 @@ import type { CreationMode, Project, WorkspaceView } from "@/src/types/project";
 
 export function Workspace() {
   const [view, setView] = useState<WorkspaceView>("home");
-  const [mode, setMode] = useState<CreationMode>("generate");
-  const [dark, setDark] = useState(false);
+  const [mode, setMode] = useState<CreationMode>("highlights");
+  const { dark, toggleTheme } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
   const [selected, setSelected] = useState<Project | null>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const { profile } = useProfile();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [previewOrigin, setPreviewOrigin] = useState<PreviewOrigin>();
   const [promptRequest, setPromptRequest] = useState({ text: "", key: 0 });
@@ -74,6 +78,9 @@ export function Workspace() {
   }, []);
 
   // Progress changes should not restart timers or interrupt other active jobs.
+  const notifyReady = useEffectEvent((title: string) => {
+    if (profile.notify) setNotice("Source video ready for playback: " + title);
+  });
   const activeIds = projects.filter(isProjectIngestionActive).map(project => project.id);
   const pollers = useRef(new Map<string, AbortController>());
 
@@ -111,7 +118,7 @@ export function Workspace() {
           setSelected(current => current?.id === id ? next : current);
           if (!isProjectIngestionActive(next)) {
             if (next.status === "Ready") {
-              setNotice("Source video ready for playback: " + next.title);
+              notifyReady(next.title);
             } else if (next.status === "Failed") {
               setNotice(next.errorMessage || "Ingestion failed for " + next.title);
             }
@@ -144,7 +151,7 @@ export function Workspace() {
   function reusePrompt(project: Project) {
     setSelected(null);
     setMode(project.kind);
-    setView("generate");
+    navigate(videoGenerationEnabled ? "generate" : "home");
     setPromptRequest(current => ({ text: project.prompt || "", key: current.key + 1 }));
     setNotice("Prompt loaded. Adjust it in the composer.");
   }
@@ -154,6 +161,7 @@ export function Workspace() {
   }
 
   function navigate(next: WorkspaceView) {
+    window.scrollTo(0, 0);
     setView(next);
     if (next === "highlights" || next === "generate") setMode(next);
     setExpanded(false);
@@ -179,7 +187,8 @@ export function Workspace() {
       const created = mapBackendProjectToUi(response.project);
       setProjects(current => [created, ...current.filter(p => p.id !== created.id)]);
       if (nextView) {
-        setView(nextView);
+        setPromptRequest({ text: "", key: 0 });
+        navigate(nextView);
       }
       setNotice(
         response.project.job_status === "queued"
@@ -209,14 +218,16 @@ export function Workspace() {
     await persistProject(project);
   }
 
+  const showStudio = videoGenerationEnabled && view === "generate";
+
   return (
     <div className={`app-shell ${dark ? "dark" : ""} ${expanded ? "nav-expanded" : ""}`}>
       <a className="skip-link" href="#main">Skip to content</a>
-      <Sidebar view={view} expanded={expanded} onToggle={() => setExpanded(!expanded)} onNavigate={navigate} onHelp={() => setHelpOpen(true)} dark={dark} onToggleTheme={() => setDark(current => !current)} />
+      <Sidebar projects={projects} onOpenProject={project => { setExpanded(false); openProject(project); }} view={view} expanded={expanded} onToggle={() => setExpanded(!expanded)} onNavigate={navigate} onSettings={() => setSettingsOpen(true)} dark={dark} onToggleTheme={toggleTheme} />
       <div className="workspace-main">
 
-        <main id="main" aria-busy={isLoadingProjects} className={view === "generate" ? "generate-page-wrap" : (view === "projects" ? "projects-page" : "prompt-home")}>
-          {view === "generate" ? (
+        <main id="main" aria-busy={isLoadingProjects} className={showStudio ? "generate-page-wrap" : (view === "projects" ? "projects-page" : "prompt-home")}>
+          {showStudio ? (
             <GenerateStudio
               projects={projects}
               onOpen={openProject}
@@ -231,22 +242,15 @@ export function Workspace() {
             <ProjectLibrary projects={projects} view="projects" onOpen={openProject} onViewAll={() => setView("projects")} />
           ) : (
             <section className="creation-stage" aria-labelledby="home-title">
-              <div className="composer-heading"><p>cliploom<span>.</span></p><h1 id="home-title">What will you create?</h1></div>
-              <PromptComposer mode={mode} onModeChange={setMode} onSave={saveProject} />
+              <div className="composer-heading"><p>cliploom<span>.</span></p><h1 id="home-title">AI Highlights</h1></div>
+              <PromptComposer key={promptRequest.key} initialPrompt={promptRequest.text} mode={mode} onModeChange={setMode} onSave={saveProject} />
             </section>
           )}
         </main>
       </div>
       {selected && <VideoDetailDialog project={selected} origin={previewOrigin} onClose={() => setSelected(null)} onReuse={reusePrompt} />}
-      {helpOpen && (
-        <Dialog title="From idea to video" onClose={() => setHelpOpen(false)}>
-          <div className="help-content">
-            <h3>One place to start</h3>
-            <p>Paste a video link or use + to add a video. Choose AI highlights to find moments, or switch to Video generation and describe a new scene.</p>
-            <h3>Generate studio</h3>
-            <p>Click Generate in the sidebar to view active and completed video generations, with the prompt composer anchored at the bottom.</p>
-          </div>
-        </Dialog>
+      {settingsOpen && (
+        <SettingsDialog onClose={() => setSettingsOpen(false)} />
       )}
       {notice && <div className="toast" role="status"><Icon name="check" size={18} />{notice}<button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice("")}><Icon name="close" size={17} /></button></div>}
     </div>
