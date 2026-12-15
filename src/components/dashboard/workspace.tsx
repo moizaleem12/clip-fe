@@ -9,7 +9,7 @@ import { VideoDetailDialog } from "@/src/components/media/video-detail-dialog";
 import type { PreviewOrigin } from "@/src/components/generate/studio-video-card";
 import { Dialog } from "@/src/components/ui/dialog";
 import { Icon } from "@/src/components/ui/icon";
-import { ApiClientError, checkHealth, createProject, listProjects } from "@/src/lib/api-client";
+import { ApiClientError, checkHealth, createProject, getProject, listProjects } from "@/src/lib/api-client";
 import {
   isProjectIngestionActive,
   mapBackendProjectToUi,
@@ -47,7 +47,11 @@ export function Workspace() {
           setNotice("Backend API reported a non-healthy status.");
         }
         const mapped = response.projects.map(mapBackendProjectToUi);
-        setProjects(mapped);
+        // A creation can finish before the initial list request.
+        setProjects(current => {
+          const existing = new Set(current.map(project => project.id));
+          return [...current, ...mapped.filter(project => !existing.has(project.id))];
+        });
       } catch (err) {
         if (!active) return;
         setNotice(
@@ -62,64 +66,75 @@ export function Workspace() {
       }
     }
 
-    void loadInitialData();
+    // Strict Mode cleans up its first effect before this microtask runs.
+    queueMicrotask(() => { if (active) void loadInitialData(); });
     return () => {
       active = false;
     };
   }, []);
 
-  const hasActiveIngestion = projects.some(isProjectIngestionActive);
-  const projectsRef = useRef(projects);
-  useEffect(() => {
-    projectsRef.current = projects;
-  }, [projects]);
+  // Progress changes should not restart timers or interrupt other active jobs.
+  const activeIds = projects.filter(isProjectIngestionActive).map(project => project.id);
+  const pollers = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
-    if (!hasActiveIngestion) return;
-    let cancelled = false;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
+    const running = pollers.current;
+    return () => {
+      running.forEach(controller => controller.abort());
+      running.clear();
+    };
+  }, []);
 
-    async function pollProjects() {
-      try {
-        const previousById = new Map(projectsRef.current.map(p => [p.id, p]));
-        const response = await listProjects();
-        if (cancelled) return;
-        const mapped = response.projects.map(mapBackendProjectToUi);
-        setProjects(mapped);
-        setSelected(current =>
-          current ? (mapped.find(p => p.id === current.id) ?? current) : null,
-        );
-
-        for (const nextProject of mapped) {
-          const prev = previousById.get(nextProject.id);
-          if (prev && isProjectIngestionActive(prev) && !isProjectIngestionActive(nextProject)) {
-            if (nextProject.status === "Ready") {
-              setNotice(`Source video ready for playback: ${nextProject.title}`);
-            } else if (nextProject.status === "Failed") {
-              setNotice(nextProject.errorMessage || `Ingestion failed for ${nextProject.title}`);
-            }
-          }
-        }
-      } catch {
-        // Keep polling quietly on transient poll failures while a job is active.
-      } finally {
-        if (!cancelled) {
-          timerId = setTimeout(() => {
-            void pollProjects();
-          }, 1500);
-        }
+  useEffect(() => {
+    const running = pollers.current;
+    for (const [id, controller] of running) {
+      if (!activeIds.includes(id)) {
+        controller.abort();
+        running.delete(id);
       }
     }
 
-    timerId = setTimeout(() => {
-      void pollProjects();
-    }, 1500);
+    for (const id of activeIds) {
+      if (running.has(id)) continue;
+      const controller = new AbortController();
+      running.set(id, controller);
+      const { signal } = controller;
+      let delay = 1500;
+      let timer: ReturnType<typeof setTimeout>;
 
-    return () => {
-      cancelled = true;
-      if (timerId !== undefined) clearTimeout(timerId);
-    };
-  }, [hasActiveIngestion]);
+      async function poll(load: (id: string, signal: AbortSignal) => ReturnType<typeof getProject>) {
+        try {
+          const item = await load(id, signal);
+          if (signal.aborted) return;
+          const next = mapBackendProjectToUi(item);
+          setProjects(current => current.map(p => p.id === id ? next : p));
+          setSelected(current => current?.id === id ? next : current);
+          if (!isProjectIngestionActive(next)) {
+            if (next.status === "Ready") {
+              setNotice("Source video ready for playback: " + next.title);
+            } else if (next.status === "Failed") {
+              setNotice(next.errorMessage || "Ingestion failed for " + next.title);
+            }
+            return;
+          }
+          delay = 1500;
+        } catch (error) {
+          if (signal.aborted) return;
+          if (error instanceof ApiClientError && error.status === 404) {
+            setProjects(current => current.filter(p => p.id !== id));
+            setSelected(current => current?.id === id ? null : current);
+            setNotice(error.message);
+            return;
+          }
+          delay = Math.min(delay * 2, 15000);
+        }
+        timer = setTimeout(() => poll(getProject), delay);
+      }
+
+      timer = setTimeout(() => poll(getProject), delay);
+      signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    }
+  }, [activeIds]);
 
   function openProject(project: Project, origin?: PreviewOrigin) {
     setPreviewOrigin(origin);
@@ -162,7 +177,7 @@ export function Workspace() {
       });
       const response = await createProject(requestPayload);
       const created = mapBackendProjectToUi(response.project);
-      setProjects(current => [created, ...current]);
+      setProjects(current => [created, ...current.filter(p => p.id !== created.id)]);
       if (nextView) {
         setView(nextView);
       }
