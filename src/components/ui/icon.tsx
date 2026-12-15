@@ -1,6 +1,15 @@
 import type { SVGProps } from "react";
 
 const paths = {
+  upgrade: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 17V7m-4 4 4-4 4 4",
+  devices: "M11 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2M8 17v4m-3 0h6M16 10h5a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1ZM18 19h1",
+  person: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21a9 7 0 0 1 18 0Z",
+  crown: "M3 7l5 4 4-7 4 7 5-4-2 12H5L3 7Z",
+  globe: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20Z",
+  logout: "M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11m-5-5 5 5-5 5",
+  bell: "M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20q2 3 4 0",
+  shield: "M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6",
+  library: "M5.5 10h13a2 2 0 0 1 1.98 2.3l-1.2 8A2 2 0 0 1 17.3 22H6.7a2 2 0 0 1-1.98-1.7l-1.2-8A2 2 0 0 1 5.5 10Z",
   home: "m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   scissors:
@@ -50,6 +59,12 @@ export function Icon({
       {...props}
     >
       <path d={paths[name]} />
+      {name === "library" && (
+        <g className="library-lines">
+          <path d="M5 6h14" />
+          <path d="M7 2h10" />
+        </g>
+      )}
     </svg>
   );
 }

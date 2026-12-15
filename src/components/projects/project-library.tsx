@@ -1,3 +1,4 @@
+import { videoGenerationEnabled } from "@/src/lib/features";
 import { useState } from "react";
 import { Icon } from "@/src/components/ui/icon";
 import { ProjectCard } from "./project-card";
@@ -15,7 +16,8 @@ export function ProjectLibrary({
 }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const filtered = projects.filter(
+  const visible = videoGenerationEnabled ? projects : projects.filter(p => p.kind === "highlights");
+  const filtered = visible.filter(
     (project) =>
       ((view !== "highlights" && view !== "generate") ||
         project.kind === view) &&
@@ -29,7 +31,7 @@ export function ProjectLibrary({
           <h2 id="projects-title">
             {view === "home" ? "Your creative corner" : "Your projects"}
           </h2>
-          <p>A home for your ideas, moments, and everything in between.</p>
+          <p>Track your highlights projects and preview source videos.</p>
         </div>
         {view === "home" && (
           <button className="text-button" onClick={onViewAll}>
@@ -38,6 +40,7 @@ export function ProjectLibrary({
         )}
       </div>
       <div className="library-toolbar">
+        {videoGenerationEnabled ? (
         <div className="filter-tabs" aria-label="Filter projects">
           {[
             { id: "all", label: "All projects" },
@@ -66,6 +69,9 @@ export function ProjectLibrary({
             </button>
           ))}
         </div>
+        ) : (
+          <span>{visible.length} {visible.length === 1 ? "project" : "projects"}</span>
+        )}
         <label className="search-field">
           <Icon name="search" size={17} />
           <input
@@ -85,7 +91,8 @@ export function ProjectLibrary({
         <div className="empty-state">
           <Icon name="search" size={28} />
           <h3>No projects found</h3>
-          <p>Try a different search or project filter.</p>
+          <p>{query ? "Try another search." : "Paste a YouTube link on Home to start your first project."}</p>
+          {(query || filter !== "all") && (
           <button
             className="text-button"
             onClick={() => {
@@ -93,8 +100,9 @@ export function ProjectLibrary({
               setFilter("all");
             }}
           >
-            Clear filters
+            Clear search
           </button>
+          )}
         </div>
       )}
     </section>
