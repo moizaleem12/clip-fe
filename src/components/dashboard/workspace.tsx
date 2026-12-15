@@ -38,12 +38,12 @@ export function Workspace() {
       setIsLoadingProjects(true);
       try {
         const [health, response] = await Promise.all([
-          checkHealth(),
+          checkHealth().catch(() => null),
           listProjects(),
         ]);
         if (!active) return;
 
-        if (health.status !== "ok") {
+        if (health?.status !== "ok") {
           setNotice("Backend API reported a non-healthy status.");
         }
         const mapped = response.projects.map(mapBackendProjectToUi);

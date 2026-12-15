@@ -34,24 +34,32 @@ function extractErrorMessage(payload: BackendErrorResponse | null, status: numbe
   code: string;
   details?: unknown;
 } {
-  const errorObj = payload?.error;
-  if (errorObj) {
-    const firstDetailMsg = Array.isArray(errorObj.details)
-      ? errorObj.details.find((item) => typeof item?.msg === "string")?.msg
-      : undefined;
-    return {
-      message: firstDetailMsg || errorObj.message || `Request failed with status ${status}.`,
-      code: errorObj.code || "http_error",
-      details: errorObj.details,
-    };
-  }
+  const error = payload?.error;
+  const details = error?.details ?? payload?.detail;
+  const message = Array.isArray(details)
+    ? details.find(item => typeof item?.msg === "string")?.msg
+    : details;
   return {
-    message: `Request failed with status ${status}.`,
-    code: "http_error",
+    message: (typeof message === "string" && message) ||
+      (typeof error?.message === "string" && error.message) ||
+      `Request failed with status ${status}.`,
+    code: error?.code || "http_error",
+    details,
   };
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+function isProject(value: unknown): boolean {
+  const p = value as Partial<BackendProject> | null;
+  return typeof p?.id === "string" && !!p.id && typeof p.title === "string" &&
+    (p.kind === "highlights" || p.kind === "generate") &&
+    typeof p.created_at === "string" && typeof p.aspect_ratio === "string" &&
+    typeof p.content_style === "string" &&
+    ["draft", "pending", "processing", "ready", "failed"].includes(p.status ?? "") &&
+    (p.source_video_url == null || typeof p.source_video_url === "string") &&
+    (p.poster_url == null || typeof p.poster_url === "string");
+}
+
+async function requestJson<T>(path: string, validate: (body: T) => boolean, init?: RequestInit): Promise<T> {
   const url = `${getApiBaseUrl()}${path}`;
   let response: Response;
 
@@ -88,26 +96,32 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiClientError(message, response.status, code, details);
   }
 
+  if (!parsedBody || !validate(parsedBody as T)) {
+    throw new ApiClientError("Unexpected API response.", response.status, "invalid_response");
+  }
   return parsedBody as T;
 }
 
 export function checkHealth(): Promise<HealthResponse> {
-  return requestJson<HealthResponse>("/api/v1/health", { method: "GET" });
+  return requestJson<HealthResponse>("/api/v1/health", body => typeof body.status === "string");
 }
 
 export function listProjects(): Promise<ListProjectsResponse> {
-  return requestJson<ListProjectsResponse>("/api/v1/projects", { method: "GET" });
+  return requestJson<ListProjectsResponse>("/api/v1/projects", body =>
+    Array.isArray(body.projects) && body.projects.every(isProject) && Number.isInteger(body.total),
+  );
 }
 
-export function getProject(projectId: string): Promise<BackendProject> {
+export function getProject(projectId: string, signal?: AbortSignal): Promise<BackendProject> {
   return requestJson<BackendProject>(
     `/api/v1/projects/${encodeURIComponent(projectId)}`,
-    { method: "GET" },
+    isProject,
+    { signal },
   );
 }
 
 export function createProject(payload: CreateProjectRequest): Promise<CreateProjectResponse> {
-  return requestJson<CreateProjectResponse>("/api/v1/projects", {
+  return requestJson<CreateProjectResponse>("/api/v1/projects", body => isProject(body.project) && typeof body.message === "string", {
     method: "POST",
     body: JSON.stringify(payload),
   });

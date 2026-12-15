@@ -93,6 +93,7 @@ export type BackendErrorDetail = {
 };
 
 export type BackendErrorResponse = {
+  detail?: string | BackendErrorDetail[];
   error?: {
     code?: string;
     message?: string;

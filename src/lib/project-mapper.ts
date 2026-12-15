@@ -75,16 +75,13 @@ function formatCreatedAt(isoTimestamp: string): string {
 }
 
 function mapStatus(project: BackendProject): ProjectStatus {
-  if (project.kind === "highlights") {
-    if (project.job_status === "ready" || project.status === "ready") {
-      return "Ready";
-    }
-    if (project.job_status === "failed" || project.status === "failed") {
-      return "Failed";
-    }
-    if (project.job_status && ACTIVE_JOB_STATUSES.has(project.job_status)) {
-      return "Preparing";
-    }
+  if (project.status === "failed" || project.job_status === "failed") return "Failed";
+  if (project.status === "ready" || project.job_status === "ready") return "Ready";
+  if (
+    project.status === "pending" || project.status === "processing" ||
+    (project.job_status && ACTIVE_JOB_STATUSES.has(project.job_status))
+  ) {
+    return project.kind === "generate" ? "Generating" : "Preparing";
   }
   return "Draft";
 }
@@ -92,7 +89,7 @@ function mapStatus(project: BackendProject): ProjectStatus {
 export function isProjectIngestionActive(project: Project): boolean {
   return (
     project.kind === "highlights" &&
-    Boolean(project.jobStatus && ACTIVE_JOB_STATUSES.has(project.jobStatus))
+    project.status === "Preparing"
   );
 }
 
@@ -119,13 +116,11 @@ export function toCreateProjectRequest(
 export function mapBackendProjectToUi(project: BackendProject): Project {
   const uiStatus = mapStatus(project);
 
-  let duration = "Draft";
-  if (project.media_metadata?.duration_seconds) {
+  let duration: string = uiStatus;
+  if (uiStatus === "Ready" && project.media_metadata?.duration_seconds) {
     duration = formatDurationSeconds(project.media_metadata.duration_seconds);
-  } else if (uiStatus === "Preparing") {
-    duration = `${project.progress}%`;
-  } else if (uiStatus === "Failed") {
-    duration = "Failed";
+  } else if (uiStatus === "Preparing" || uiStatus === "Generating") {
+    duration = `${project.progress ?? 0}%`;
   }
 
   let detail =
@@ -138,19 +133,22 @@ export function mapBackendProjectToUi(project: BackendProject): Project {
       detail = `${project.media_metadata.height}p source · ${project.content_style} · ${project.aspect_ratio}`;
     } else if (uiStatus === "Preparing") {
       detail = project.job_stage
-        ? `${project.job_stage} (${project.progress}%)`
-        : `Preparing video (${project.progress}%)`;
-    } else if (uiStatus === "Failed") {
-      detail = project.error_message || "Video ingestion failed.";
+        ? `${project.job_stage} (${project.progress ?? 0}%)`
+        : `Preparing video (${project.progress ?? 0}%)`;
+
     }
   }
+
+  if (uiStatus === "Failed") detail = project.error_message || "Project processing failed.";
 
   return {
     id: project.id,
     title: project.title,
     kind: project.kind,
     status: uiStatus,
-    progress: project.progress,
+    progress: project.progress ?? 0,
+    aspectRatio: project.aspect_ratio,
+    contentStyle: project.content_style,
     jobStatus: project.job_status,
     jobStage: project.job_stage,
     errorMessage: project.error_message,
