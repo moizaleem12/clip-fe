@@ -48,7 +48,7 @@ function extractErrorMessage(payload: BackendErrorResponse | null, status: numbe
   };
 }
 
-function isProject(value: unknown): boolean {
+export function isProject(value: unknown): value is BackendProject {
   const p = value as Partial<BackendProject> | null;
   return typeof p?.id === "string" && !!p.id && typeof p.title === "string" &&
     (p.kind === "highlights" || p.kind === "generate") &&

@@ -83,3 +83,66 @@ test("network failures become typed API errors", async t => {
   t.mock.method(globalThis, "fetch", async () => { throw new TypeError("offline"); });
   await assert.rejects(api.createProject(request), { code: "network_error", status: 0 });
 });
+
+const { subscribeToProject } = await import("../src/lib/project-events.ts");
+
+function fakeStream(t) {
+  const connections = [];
+  class FakeEventSource extends EventTarget {
+    static CLOSED = 2;
+    closes = 0;
+    constructor(url) {
+      super();
+      this.url = url;
+      connections.push(this);
+    }
+    close() { this.closes++; }
+    send(type, data) {
+      this.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) }));
+    }
+  }
+  const previous = globalThis.EventSource;
+  globalThis.EventSource = FakeEventSource;
+  t.after(() => {
+    if (previous) globalThis.EventSource = previous;
+    else delete globalThis.EventSource;
+  });
+  return () => connections.at(-1);
+}
+
+for (const status of ["ready", "failed"]) {
+  test("SSE handles progress, reconnect and " + status + " once", t => {
+    const current = fakeStream(t);
+    const received = [];
+    const close = subscribeToProject("a/b", p => received.push(p), assert.fail);
+    const stream = current();
+    assert.equal(stream.url, api.getApiBaseUrl() + "/api/v1/projects/a%2Fb/events");
+    stream.send("project_ready", project);
+    stream.dispatchEvent(new MessageEvent("project_update", { data: "invalid" }));
+    stream.readyState = 0;
+    stream.onerror();
+    assert.equal(stream.closes, 0);
+    const active = { ...project, id: "a/b", status: "processing", job_status: "downloading", progress: 50 };
+    stream.send("project_update", active);
+    const final = { ...active, status, job_status: status, error_message: status === "failed" ? "Download failed" : null };
+    stream.send("project_" + status, final);
+    assert.equal(stream.closes, 1);
+    stream.send("project_update", active);
+    close();
+    assert.deepEqual(received, [active, final]);
+    assert.equal(stream.closes, 1);
+  });
+}
+
+test("SSE cleanup ignores late events and reports permanent disconnects", t => {
+  const current = fakeStream(t);
+  const unavailable = t.mock.fn();
+  const stop = subscribeToProject("demo", assert.fail, unavailable);
+  stop();
+  current().send("project_ready", project);
+  assert.equal(current().closes, 1);
+  subscribeToProject("demo", assert.fail, unavailable);
+  current().readyState = 2;
+  current().onerror();
+  assert.equal(unavailable.mock.calls.length, 1);
+});

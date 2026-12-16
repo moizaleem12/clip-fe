@@ -12,12 +12,14 @@ import { VideoDetailDialog } from "@/src/components/media/video-detail-dialog";
 import type { PreviewOrigin } from "@/src/components/generate/studio-video-card";
 import { SettingsDialog } from "./settings-dialog";
 import { Icon } from "@/src/components/ui/icon";
-import { ApiClientError, checkHealth, createProject, getProject, listProjects } from "@/src/lib/api-client";
+import { ApiClientError, checkHealth, createProject, listProjects } from "@/src/lib/api-client";
 import {
   isProjectIngestionActive,
   mapBackendProjectToUi,
   toCreateProjectRequest,
 } from "@/src/lib/project-mapper";
+import { subscribeToProject } from "@/src/lib/project-events";
+import type { BackendProject } from "@/src/types/api";
 import type { CreationMode, Project, WorkspaceView } from "@/src/types/project";
 
 export function Workspace() {
@@ -77,71 +79,43 @@ export function Workspace() {
     };
   }, []);
 
-  // Progress changes should not restart timers or interrupt other active jobs.
-  const notifyReady = useEffectEvent((title: string) => {
-    if (profile.notify) setNotice("Source video ready for playback: " + title);
+  const receiveProject = useEffectEvent((item: BackendProject) => {
+    const next = mapBackendProjectToUi(item);
+    setProjects(current => current.map(p => p.id === next.id ? next : p));
+    setSelected(current => current?.id === next.id ? next : current);
+    if (next.status === "Ready" && profile.notify) {
+      setNotice("Source video ready for playback: " + next.title);
+    } else if (next.status === "Failed") {
+      setNotice(next.errorMessage || "Ingestion failed for " + next.title);
+    }
   });
-  const activeIds = projects.filter(isProjectIngestionActive).map(project => project.id);
-  const pollers = useRef(new Map<string, AbortController>());
 
+  const subscriptions = useRef(new Map<string, () => void>());
   useEffect(() => {
-    const running = pollers.current;
+    const running = subscriptions.current;
     return () => {
-      running.forEach(controller => controller.abort());
+      running.forEach(close => close());
       running.clear();
     };
   }, []);
 
   useEffect(() => {
-    const running = pollers.current;
-    for (const [id, controller] of running) {
-      if (!activeIds.includes(id)) {
-        controller.abort();
+    const running = subscriptions.current;
+    const active = new Set(projects.filter(isProjectIngestionActive).map(p => p.id));
+    for (const [id, close] of running) {
+      if (!active.has(id)) {
+        close();
         running.delete(id);
       }
     }
-
-    for (const id of activeIds) {
+    for (const id of active) {
       if (running.has(id)) continue;
-      const controller = new AbortController();
-      running.set(id, controller);
-      const { signal } = controller;
-      let delay = 1500;
-      let timer: ReturnType<typeof setTimeout>;
-
-      async function poll(load: (id: string, signal: AbortSignal) => ReturnType<typeof getProject>) {
-        try {
-          const item = await load(id, signal);
-          if (signal.aborted) return;
-          const next = mapBackendProjectToUi(item);
-          setProjects(current => current.map(p => p.id === id ? next : p));
-          setSelected(current => current?.id === id ? next : current);
-          if (!isProjectIngestionActive(next)) {
-            if (next.status === "Ready") {
-              notifyReady(next.title);
-            } else if (next.status === "Failed") {
-              setNotice(next.errorMessage || "Ingestion failed for " + next.title);
-            }
-            return;
-          }
-          delay = 1500;
-        } catch (error) {
-          if (signal.aborted) return;
-          if (error instanceof ApiClientError && error.status === 404) {
-            setProjects(current => current.filter(p => p.id !== id));
-            setSelected(current => current?.id === id ? null : current);
-            setNotice(error.message);
-            return;
-          }
-          delay = Math.min(delay * 2, 15000);
-        }
-        timer = setTimeout(() => poll(getProject), delay);
-      }
-
-      timer = setTimeout(() => poll(getProject), delay);
-      signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+      const close = subscribeToProject(id, item => receiveProject(item), () => {
+        setNotice("Live updates unavailable. Refresh the page to reconnect.");
+      });
+      running.set(id, close);
     }
-  }, [activeIds]);
+  }, [projects]);
 
   function openProject(project: Project, origin?: PreviewOrigin) {
     setPreviewOrigin(origin);
