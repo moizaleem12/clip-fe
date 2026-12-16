@@ -1,3 +1,4 @@
+import { LocalVideoPreview } from "./local-video-preview";
 import { videoGenerationEnabled } from "@/src/lib/features";
 import { useRef, useState } from "react";
 import { Button } from "@/src/components/ui/button";
@@ -39,6 +40,7 @@ export function PromptComposer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [selection, setSelection] = useState(0);
   const highlights = mode === "highlights";
 
   if (initialPrompt !== prevInitialPrompt) {
@@ -116,6 +118,46 @@ export function PromptComposer({
     }
   }
 
+  const picker = (
+    <input
+      ref={fileInput}
+      type="file"
+      className="file-input"
+      accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm"
+      onChange={event => {
+        const next = event.target.files?.[0];
+        event.target.value = "";
+        if (!next) return;
+        if (!/^(video\/(mp4|quicktime|webm)|image\/(png|jpeg|webp))$/.test(next.type)) {
+          setError("Choose an MP4, MOV, WebM, PNG, JPEG or WebP file.");
+          return;
+        }
+        setSelection(value => value + 1);
+        setFile(next);
+        setError("");
+      }}
+    />
+  );
+
+  if (file?.type.startsWith("video/")) {
+    return (
+      <>
+        {picker}
+        <LocalVideoPreview
+          key={selection}
+          file={file}
+          ratio={ratio}
+          mood={mood}
+          onRatio={setRatio}
+          onMood={setMood}
+          onChoose={() => fileInput.current?.click()}
+          onRemove={() => { setFile(null); setError(""); }}
+        />
+        {error && <p className="composer-error" role="alert">{error}</p>}
+      </>
+    );
+  }
+
   return (
     <div className={`composer-wrap ${variant === "bottom" ? "composer-bottom-dock" : ""}`}>
       <form className={`prompt-composer ${variant === "bottom" ? "is-bottom-composer" : ""}`} onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -125,19 +167,7 @@ export function PromptComposer({
             onChoose={() => fileInput.current?.click()}
             onRemove={() => { setFile(null); setError(""); }}
           />
-          <input
-            ref={fileInput}
-            type="file"
-            className="file-input"
-            accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm"
-            onChange={event => {
-              const next = event.target.files?.[0];
-              event.target.value = "";
-              if (!next) return;
-              setFile(next);
-              setError("");
-            }}
-          />
+          {picker}
           <PromptInput
             value={content}
             disabled={isSubmitting}
