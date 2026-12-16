@@ -37,8 +37,51 @@ export function LocalVideoPreview({ file, ratio, mood, onRatio, onMood, onChoose
   useEffect(() => {
     const player = video.current!;
     const source = URL.createObjectURL(file);
+    let probe: HTMLVideoElement | undefined;
+
+    function releaseProbe() {
+      if (!probe) return;
+      probe.onloadedmetadata = probe.ondurationchange = probe.onerror = null;
+      probe.removeAttribute("src");
+      probe.load();
+      probe = undefined;
+    }
+
+    function readMetadata() {
+      if (!player.videoHeight) {
+        setFailed(true);
+        return;
+      }
+      const publish = (duration: number) => {
+        if (!Number.isFinite(duration) || duration <= 0) return;
+        setMedia({ source, duration, height: player.videoHeight });
+        setEnd(duration);
+        releaseProbe();
+      };
+      if (Number.isFinite(player.duration)) {
+        publish(player.duration);
+        return;
+      }
+
+      // Some WebM files omit duration. Seek only on a detached element
+      // so Play on the visible video cannot race the metadata lookup.
+      probe = document.createElement("video");
+      const reader = probe;
+      reader.muted = true;
+      reader.onloadedmetadata = () => {
+        if (!Number.isFinite(reader.duration)) reader.currentTime = 1e10;
+        else publish(reader.duration);
+      };
+      reader.ondurationchange = () => publish(reader.duration);
+      reader.onerror = releaseProbe;
+      reader.src = source;
+    }
+
+    player.addEventListener("loadedmetadata", readMetadata, { once: true });
     player.src = source;
     return () => {
+      player.removeEventListener("loadedmetadata", readMetadata);
+      releaseProbe();
       player.pause();
       player.removeAttribute("src");
       player.load();
@@ -97,18 +140,6 @@ export function LocalVideoPreview({ file, ratio, mood, onRatio, onMood, onChoose
             aria-label="Local video preview"
             style={{ objectFit: recipe.fit, filter: recipe.enhance ? "contrast(1.1) saturate(1.3)" : undefined, objectViewBox: recipe.zoom ? "inset(10%)" : undefined } as React.CSSProperties}
             onError={event => { if (event.currentTarget.error) setFailed(true); }}
-            onLoadedMetadata={event => {
-              const player = event.currentTarget;
-              if (!player.videoHeight) return setFailed(true);
-              if (!Number.isFinite(player.duration)) player.currentTime = 1e10;
-            }}
-            onDurationChange={event => {
-              const player = event.currentTarget;
-              if (!Number.isFinite(player.duration) || !player.duration || media) return;
-              setMedia({ source: player.src, duration: player.duration, height: player.videoHeight });
-              setEnd(player.duration);
-              if (player.currentTime > player.duration) player.currentTime = 0;
-            }}
             onPlay={event => {
               const player = event.currentTarget;
               if (player.currentTime < start || (end && player.currentTime >= end)) player.currentTime = start;
