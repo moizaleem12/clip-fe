@@ -56,6 +56,25 @@ test("list and detail preserve project identity and encode IDs", async t => {
   assert.match(fetch.mock.calls[1].arguments[0], /projects\/a%2Fb$/);
 });
 
+test("an empty project list is a successful response", async t => {
+  const empty = { projects: [], total: 0 };
+  mockResponse(t, empty);
+  assert.deepEqual(await api.listProjects(), empty);
+});
+
+test("a failed list request can be retried with fresh project data", async t => {
+  const fetch = mockResponse(t, {}, 503);
+  await assert.rejects(api.listProjects(), { status: 503 });
+  fetch.mock.mockImplementation(async () => Response.json({ projects: [project], total: 1 }));
+  const controller = new AbortController();
+  const result = await api.listProjects(controller.signal);
+  assert.equal(result.projects[0].id, project.id);
+  assert.equal(fetch.mock.calls.length, 2);
+  const [, init] = fetch.mock.calls[1].arguments;
+  assert.equal(init.cache, "no-store");
+  assert.equal(init.signal, controller.signal);
+});
+
 test("pending jobs and terminal failures map consistently", () => {
   const pending = map({ ...project, status: "pending", job_status: null, progress: 12 });
   assert.equal(pending.duration, "12%");

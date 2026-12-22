@@ -22,13 +22,14 @@ import { subscribeToProject } from "@/src/lib/project-events";
 import type { BackendProject } from "@/src/types/api";
 import type { CreationMode, Project, WorkspaceView } from "@/src/types/project";
 
-export function Workspace() {
-  const [view, setView] = useState<WorkspaceView>("home");
+export function Workspace({ initialView }: { initialView: "home" | "projects" }) {
+  const [view, setView] = useState<WorkspaceView>(initialView);
   const [mode, setMode] = useState<CreationMode>("highlights");
   const { dark, toggleTheme } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [isLoadingProjects, setIsLoadingProjects] = useState(true);
+  const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<Project | null>(null);
   const { profile } = useProfile();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -38,46 +39,53 @@ export function Workspace() {
   const creatingRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
+    function restoreView() {
+      const params = new URLSearchParams(window.location.search);
+      setView(params.get("view") === "projects" ? "projects" : "home");
+      setSelected(null);
+      setExpanded(false);
+    }
+    window.addEventListener("popstate", restoreView);
+    return () => window.removeEventListener("popstate", restoreView);
+  }, []);
 
-    async function loadInitialData() {
-      setIsLoadingProjects(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function loadProjects() {
       try {
-        const [health, response] = await Promise.all([
-          checkHealth().catch(() => null),
-          listProjects(),
-        ]);
-        if (!active) return;
-
-        if (health?.status !== "ok") {
-          setNotice("Backend API reported a non-healthy status.");
-        }
+        const response = await listProjects(signal);
+        if (signal.aborted) return;
         const mapped = response.projects.map(mapBackendProjectToUi);
-        // A creation can finish before the initial list request.
+        // Preserve creations and live updates received during the initial request.
         setProjects(current => {
           const existing = new Set(current.map(project => project.id));
           return [...current, ...mapped.filter(project => !existing.has(project.id))];
         });
-      } catch (err) {
-        if (!active) return;
-        setNotice(
-          err instanceof ApiClientError
-            ? err.message
-            : "Could not load projects from the backend API.",
-        );
-      } finally {
-        if (active) {
-          setIsLoadingProjects(false);
-        }
+        setListState("ready");
+      } catch {
+        if (!signal.aborted) setListState("error");
       }
     }
 
     // Strict Mode cleans up its first effect before this microtask runs.
-    queueMicrotask(() => { if (active) void loadInitialData(); });
-    return () => {
-      active = false;
-    };
-  }, []);
+    queueMicrotask(() => {
+      if (signal.aborted) return;
+      void loadProjects();
+      if (attempt === 0) {
+        void checkHealth().catch(() => null).then(health => {
+          if (!signal.aborted && health && health.status !== "ok") setNotice("Service temporarily unavailable.");
+        });
+      }
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  function retryProjects() {
+    setListState("loading");
+    setAttempt(value => value + 1);
+  }
 
   const receiveProject = useEffectEvent((item: BackendProject) => {
     const next = mapBackendProjectToUi(item);
@@ -136,6 +144,10 @@ export function Workspace() {
 
   function navigate(next: WorkspaceView) {
     window.scrollTo(0, 0);
+    const url = new URL(window.location.href);
+    if (next === "projects") url.searchParams.set("view", "projects");
+    else url.searchParams.delete("view");
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
     setView(next);
     if (next === "highlights" || next === "generate") setMode(next);
     setExpanded(false);
@@ -200,7 +212,7 @@ export function Workspace() {
       <Sidebar projects={projects} onOpenProject={project => { setExpanded(false); openProject(project); }} view={view} expanded={expanded} onToggle={() => setExpanded(!expanded)} onNavigate={navigate} onSettings={() => setSettingsOpen(true)} dark={dark} onToggleTheme={toggleTheme} />
       <div className="workspace-main">
 
-        <main id="main" aria-busy={isLoadingProjects} className={showStudio ? "generate-page-wrap" : (view === "projects" ? "projects-page" : "prompt-home")}>
+        <main id="main" aria-busy={listState === "loading"} className={showStudio ? "generate-page-wrap" : (view === "projects" ? "projects-page" : "prompt-home")}>
           {showStudio ? (
             <GenerateStudio
               projects={projects}
@@ -213,7 +225,13 @@ export function Workspace() {
               onModeChange={setMode}
             />
           ) : view === "projects" ? (
-            <ProjectLibrary projects={projects} view="projects" onOpen={openProject} onViewAll={() => setView("projects")} />
+            <ProjectLibrary
+              projects={projects}
+              state={listState}
+              onRetry={retryProjects}
+              onOpen={openProject}
+              onStart={() => navigate("home")}
+            />
           ) : (
             <section className="creation-stage" aria-labelledby="home-title">
               <div className="composer-heading"><p>cliploom<span>.</span></p><h1 id="home-title">AI Highlights</h1></div>

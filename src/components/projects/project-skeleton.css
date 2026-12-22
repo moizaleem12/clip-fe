@@ -1,0 +1,37 @@
+.project-skeleton {
+  --placeholder: color-mix(in srgb, var(--foreground) 10%, var(--surface-raised));
+}
+.project-skeleton .placeholder {
+  display: block;
+  border-radius: 5px;
+  background: var(--placeholder);
+}
+.project-skeleton .count { width: 86px; height: 16px; }
+.project-skeleton .search-field { width: 100%; min-height: 36px; }
+.project-skeleton .search { width: 58%; height: 10px; }
+.project-skeleton .project-thumbnail {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--surface-raised));
+}
+.project-skeleton .project-type,
+.project-skeleton .project-duration {
+  background: color-mix(in srgb, var(--foreground) 15%, var(--surface-raised));
+}
+.project-skeleton .project-type { width: 92px; height: 28px; }
+.project-skeleton .project-duration { width: 46px; height: 24px; }
+.project-skeleton .title-line { width: 86%; height: 14px; margin: 4px 0 11px; }
+.project-skeleton .detail-line { width: 55%; height: 11px; margin-bottom: 19px; }
+.project-skeleton .skeleton-card:nth-child(even) .title-line { width: 72%; }
+.project-skeleton .status-badge { width: 55px; height: 24px; }
+.project-skeleton .date-line { width: 64px; height: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .project-skeleton .placeholder,
+  .project-skeleton .project-thumbnail {
+    background-image: linear-gradient(105deg, transparent 34%, color-mix(in srgb, var(--surface-raised) 56%, transparent), transparent 66%);
+    background-size: 250% 100%;
+    animation: project-shimmer 1.8s linear infinite;
+  }
+}
+@keyframes project-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
