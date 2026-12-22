@@ -1,108 +1,84 @@
-import { videoGenerationEnabled } from "@/src/lib/features";
 import { useState } from "react";
 import { Icon } from "@/src/components/ui/icon";
+import { videoGenerationEnabled } from "@/src/lib/features";
+import type { Project } from "@/src/types/project";
 import { ProjectCard } from "./project-card";
-import type { Project, WorkspaceView } from "@/src/types/project";
-export function ProjectLibrary({
-  projects,
-  view,
-  onOpen,
-  onViewAll,
-}: {
+
+type Props = {
   projects: Project[];
-  view: WorkspaceView;
+  state: "loading" | "ready" | "error";
+  onRetry: () => void;
+  onStart: () => void;
   onOpen: (project: Project) => void;
-  onViewAll: () => void;
-}) {
+};
+
+export function ProjectLibrary({ projects, state, onRetry, onStart, onOpen }: Props) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const visible = videoGenerationEnabled ? projects : projects.filter(p => p.kind === "highlights");
-  const filtered = visible.filter(
-    (project) =>
-      ((view !== "highlights" && view !== "generate") ||
-        project.kind === view) &&
-      (filter === "all" || project.kind === filter) &&
-      project.title.toLowerCase().includes(query.toLowerCase()),
+  const search = query.trim().toLowerCase();
+  const filtered = visible.filter(project =>
+    (filter === "all" || project.kind === filter) && project.title.toLowerCase().includes(search),
   );
+
+  function clearFilters() {
+    setQuery("");
+    setFilter("all");
+  }
+
   return (
     <section className="project-library" aria-labelledby="projects-title">
       <div className="section-heading">
         <div>
-          <h2 id="projects-title">
-            {view === "home" ? "Your creative corner" : "Your projects"}
-          </h2>
+          <h2 id="projects-title">Your projects</h2>
           <p>Track your highlights projects and preview source videos.</p>
         </div>
-        {view === "home" && (
-          <button className="text-button" onClick={onViewAll}>
-            View all projects <Icon name="grid" size={16} />
-          </button>
-        )}
       </div>
-      <div className="library-toolbar">
-        {videoGenerationEnabled ? (
-        <div className="filter-tabs" aria-label="Filter projects">
-          {[
-            { id: "all", label: "All projects" },
-            { id: "highlights", label: "Highlights" },
-            { id: "generate", label: "AI videos" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              aria-pressed={filter === tab.id}
-              className={filter === tab.id ? "selected" : ""}
-              onClick={() => setFilter(tab.id)}
-            >
-              {tab.label}
-              {tab.id === "all" && (
-                <span>
-                  {
-                    projects.filter(
-                      (p) =>
-                        view === "home" ||
-                        view === "projects" ||
-                        p.kind === view,
-                    ).length
-                  }
-                </span>
-              )}
-            </button>
-          ))}
+      {state === "loading" && (
+        <div className="project-feedback" role="status">Loading projects…</div>
+      )}
+      {state === "error" && (
+        <div className="project-feedback" role="alert">
+          <span>We couldn’t load {visible.length ? "all your projects" : "your projects"}.</span>
+          <button className="text-button" onClick={onRetry}>
+            <Icon name="refresh" size={16} /> Try again
+          </button>
         </div>
-        ) : (
-          <span>{visible.length} {visible.length === 1 ? "project" : "projects"}</span>
-        )}
-        <label className="search-field">
-          <Icon name="search" size={17} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search projects…"
-            aria-label="Search projects"
-          />
-        </label>
-      </div>
-      <div className="project-grid">
-        {filtered.map((project) => (
-          <ProjectCard key={project.id} project={project} onOpen={onOpen} />
-        ))}
-      </div>
-      {!filtered.length && (
+      )}
+      {visible.length > 0 && (
+        <>
+          <div className="library-toolbar">
+            {videoGenerationEnabled ? (
+              <div className="filter-tabs" aria-label="Filter projects">
+                {Object.entries({ all: "All projects", highlights: "Highlights", generate: "AI videos" }).map(([id, label]) => (
+                  <button key={id} aria-pressed={filter === id} className={filter === id ? "selected" : ""}
+                    onClick={() => setFilter(id)}>
+                    {label}{id === "all" && <span>{visible.length}</span>}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span>{visible.length} {visible.length === 1 ? "project" : "projects"}</span>
+            )}
+            <label className="search-field">
+              <Icon name="search" size={17} />
+              <input value={query} onChange={event => setQuery(event.target.value)}
+                placeholder="Search projects…" aria-label="Search projects" />
+            </label>
+          </div>
+          <div className="project-grid">
+            {filtered.map(project => <ProjectCard key={project.id} project={project} onOpen={onOpen} />)}
+          </div>
+        </>
+      )}
+      {state === "ready" && !filtered.length && (
         <div className="empty-state">
-          <Icon name="search" size={28} />
-          <h3>No projects found</h3>
-          <p>{query ? "Try another search." : "Paste a YouTube link on Home to start your first project."}</p>
-          {(query || filter !== "all") && (
-          <button
-            className="text-button"
-            onClick={() => {
-              setQuery("");
-              setFilter("all");
-            }}
-          >
-            Clear search
+          <Icon name={visible.length ? "search" : "library"} size={28} />
+          <h3>{visible.length ? "No matching projects" : "No projects yet"}</h3>
+          <p>{visible.length ? "Try another search." : "Paste a YouTube link on Home to start your first project."}</p>
+          <button className="text-button" onClick={visible.length ? clearFilters : onStart}>
+            {visible.length ? "Clear search" : "Go to Home"}
           </button>
-          )}
         </div>
       )}
     </section>

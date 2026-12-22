@@ -106,9 +106,10 @@ export function checkHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/api/v1/health", body => typeof body.status === "string");
 }
 
-export function listProjects(): Promise<ListProjectsResponse> {
+export function listProjects(signal?: AbortSignal): Promise<ListProjectsResponse> {
   return requestJson<ListProjectsResponse>("/api/v1/projects", body =>
     Array.isArray(body.projects) && body.projects.every(isProject) && Number.isInteger(body.total),
+    { signal },
   );
 }
 
