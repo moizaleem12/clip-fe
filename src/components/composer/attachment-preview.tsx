@@ -37,7 +37,7 @@ export function AttachmentPreview({ file, onChoose, onRemove }: Props) {
           // Local blob URLs are ephemeral previews, not remotely optimized assets.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imageUrl} alt={`Attached image: ${file.name}`} />
-        ) : <Icon name={file.type.startsWith("image/") ? "image" : "film"} size={26} />}
+        ) : <Icon name={file.type.startsWith("image/") ? "image" : "video"} size={26} />}
         <span className="attachment-replace-overlay"><Icon name="replace" size={22} /><span>Replace</span></span>
       </button>
       <button type="button" className="attachment-add" onClick={onChoose} aria-label="Choose image or video" title="Choose image or video"><Icon name="plus" size={24} /></button>

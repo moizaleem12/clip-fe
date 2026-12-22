@@ -4,7 +4,7 @@ import { moods } from "./projects";
 
 export const creationOptions: SelectOption<CreationMode>[] = [
   { value: "highlights", label: "AI Highlights", icon: "scissors" },
-  { value: "generate", label: "Video Generation", icon: "film" },
+  { value: "generate", label: "Video Generation", icon: "video" },
 ];
 export const moodOptions = moods.map(value => ({ value, label: value === "Auto" ? "Auto moments" : value }));
 export const ratioOptions = [

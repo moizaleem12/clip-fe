@@ -127,3 +127,11 @@ export function createProject(payload: CreateProjectRequest): Promise<CreateProj
     body: JSON.stringify(payload),
   });
 }
+
+export async function deleteProject(id: string): Promise<void> {
+  const response = await fetch(getApiBaseUrl() + "/api/v1/projects/" + encodeURIComponent(id), {
+    method: "DELETE",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (response.status !== 204) throw new ApiClientError("Could not delete project.", response.status);
+}

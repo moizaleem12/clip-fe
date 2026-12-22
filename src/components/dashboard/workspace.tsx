@@ -1,11 +1,13 @@
 "use client";
+import "./toast.css";
 import { useProfile } from "@/src/lib/use-profile";
 import { videoGenerationEnabled } from "@/src/lib/features";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTheme } from "./use-theme";
 import { Sidebar } from "@/src/components/sidebar/sidebar";
 
 import { PromptComposer } from "@/src/components/composer/prompt-composer";
+import { DeleteProjectDialog } from "@/src/components/projects/delete-project-dialog";
 import { ProjectLibrary } from "@/src/components/projects/project-library";
 import { GenerateStudio } from "@/src/components/generate/generate-studio";
 import { VideoDetailDialog } from "@/src/components/media/video-detail-dialog";
@@ -30,10 +32,19 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
   const [projects, setProjects] = useState<Project[]>([]);
   const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [deleting, setDeleting] = useState<Project | null>(null);
   const [selected, setSelected] = useState<Project | null>(null);
   const { profile } = useProfile();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ message: string } | null>(null);
+  const showNotice = useCallback((message: string) => setNotice({ message }), []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const [previewOrigin, setPreviewOrigin] = useState<PreviewOrigin>();
   const [promptRequest, setPromptRequest] = useState({ text: "", key: 0 });
   const creatingRef = useRef(false);
@@ -75,12 +86,12 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
       void loadProjects();
       if (attempt === 0) {
         void checkHealth().catch(() => null).then(health => {
-          if (!signal.aborted && health && health.status !== "ok") setNotice("Service temporarily unavailable.");
+          if (!signal.aborted && health && health.status !== "ok") showNotice("Service temporarily unavailable.");
         });
       }
     });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, showNotice]);
 
   function retryProjects() {
     setListState("loading");
@@ -92,9 +103,9 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
     setProjects(current => current.map(p => p.id === next.id ? next : p));
     setSelected(current => current?.id === next.id ? next : current);
     if (next.status === "Ready" && profile.notify) {
-      setNotice("Source video ready for playback: " + next.title);
+      showNotice("Source video ready for playback: " + next.title);
     } else if (next.status === "Failed") {
-      setNotice(next.errorMessage || "Ingestion failed for " + next.title);
+      showNotice(next.errorMessage || "Ingestion failed for " + next.title);
     }
   });
 
@@ -119,11 +130,11 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
     for (const id of active) {
       if (running.has(id)) continue;
       const close = subscribeToProject(id, item => receiveProject(item), () => {
-        setNotice("Live updates unavailable. Refresh the page to reconnect.");
+        showNotice("Live updates unavailable. Refresh the page to reconnect.");
       });
       running.set(id, close);
     }
-  }, [projects]);
+  }, [projects, showNotice]);
 
   function openProject(project: Project, origin?: PreviewOrigin) {
     setPreviewOrigin(origin);
@@ -135,11 +146,11 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
     setMode(project.kind);
     navigate(videoGenerationEnabled ? "generate" : "home");
     setPromptRequest(current => ({ text: project.prompt || "", key: current.key + 1 }));
-    setNotice("Prompt loaded. Adjust it in the composer.");
+    showNotice("Prompt loaded. Adjust it in the composer.");
   }
 
   function importVideo() {
-    setNotice("Local video uploads are not supported yet. Paste a video URL or create a draft instead.");
+    showNotice("Local video uploads are not supported yet. Paste a video URL or create a draft instead.");
   }
 
   function navigate(next: WorkspaceView) {
@@ -176,7 +187,7 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
         setPromptRequest({ text: "", key: 0 });
         navigate(nextView);
       }
-      setNotice(
+      showNotice(
         response.project.job_status === "queued"
           ? "Project saved and queued for source video download."
           : "Draft created and saved to backend.",
@@ -186,7 +197,7 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
         err instanceof ApiClientError
           ? err.message
           : "Failed to create project in the backend API.";
-      setNotice(message);
+      showNotice(message);
       throw err instanceof Error ? err : new Error(message);
     } finally {
       creatingRef.current = false;
@@ -226,11 +237,14 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
             />
           ) : view === "projects" ? (
             <ProjectLibrary
+              onDelete={setDeleting}
+              notify={showNotice}
               projects={projects}
               state={listState}
               onRetry={retryProjects}
               onOpen={openProject}
               onStart={() => navigate("home")}
+              onReuse={reusePrompt}
             />
           ) : (
             <section className="creation-stage" aria-labelledby="home-title">
@@ -240,11 +254,17 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
           )}
         </main>
       </div>
+      {deleting && <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)}
+        onDeleted={id => {
+          setProjects(current => current.filter(project => project.id !== id));
+          setDeleting(null);
+          showNotice("Project deleted");
+        }} />}
       {selected && <VideoDetailDialog project={selected} origin={previewOrigin} onClose={() => setSelected(null)} onReuse={reusePrompt} />}
       {settingsOpen && (
         <SettingsDialog onClose={() => setSettingsOpen(false)} />
       )}
-      {notice && <div className="toast" role="status"><Icon name="check" size={18} />{notice}<button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice("")}><Icon name="close" size={17} /></button></div>}
+      {notice && <div className="toast" role="status">{notice.message}<button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice(null)}><Icon name="close" size={17} /></button></div>}
     </div>
   );
 }

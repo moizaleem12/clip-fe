@@ -1,12 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { PlaybackControls } from "./playback-controls";
 import type { Project } from "@/src/types/project";
 import { Icon } from "@/src/components/ui/icon";
 
-type Props = { project: Project; active?: boolean; expanded?: boolean };
+type Props = { project: Project; active?: boolean; expanded?: boolean; onPlaybackError?: () => void };
 
-export function VideoPreview({ project, active = false, expanded = false }: Props) {
+export function VideoPreview({ project, active = false, expanded = false, onPlaybackError }: Props) {
   const video = useRef<HTMLVideoElement>(null);
+  const [customControls] = useState(() =>
+    expanded && typeof window !== "undefined" && document.fullscreenEnabled &&
+    window.matchMedia("(pointer: fine)").matches
+  );
+  const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const failed = Boolean(project.videoUrl && failedUrl === project.videoUrl);
@@ -20,13 +26,20 @@ export function VideoPreview({ project, active = false, expanded = false }: Prop
     let cancelled = false;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if ((active && !reducedMotion) || expanded) {
-      player.play().then(() => { if (cancelled) player.pause(); }).catch(() => {});
+      player.play().catch(() => {
+        // Keep controls usable if the browser blocks autoplay in the dialog.
+        if (!cancelled && !expanded) setFailedUrl(project.videoUrl ?? null);
+      });
     } else {
       player.pause();
       if (player.readyState > 0) player.currentTime = 0;
     }
     return () => { cancelled = true; player.pause(); };
   }, [active, expanded, project.videoUrl]);
+
+  useEffect(() => {
+    if (failed) onPlaybackError?.();
+  }, [failed, onPlaybackError]);
 
   let placeholderText = "Preview artwork · No video yet";
   if (failed) {
@@ -42,7 +55,7 @@ export function VideoPreview({ project, active = false, expanded = false }: Prop
   }
 
   return (
-    <div className={`media-preview ${expanded ? "is-expanded" : ""}`}>
+    <div data-playing={playing} className={`media-preview ${expanded ? "is-expanded" : ""}`}>
       {poster && (
         <div
           className="media-backdrop"
@@ -57,11 +70,13 @@ export function VideoPreview({ project, active = false, expanded = false }: Prop
           muted={!expanded}
           playsInline
           loop={!expanded}
-          controls={expanded}
+          controls={expanded && !customControls}
           preload="metadata"
           aria-label={project.title}
+          onPlaying={expanded ? undefined : () => setPlaying(true)}
+          onPause={expanded ? undefined : () => setPlaying(false)}
           onError={() => setFailedUrl(project.videoUrl ?? null)}
-          onTimeUpdate={event => {
+          onTimeUpdate={expanded ? undefined : event => {
             const player = event.currentTarget;
             setProgress(player.duration ? player.currentTime / player.duration : 0);
           }}
@@ -90,6 +105,9 @@ export function VideoPreview({ project, active = false, expanded = false }: Prop
             {placeholderText}
           </span>
         </>
+      )}
+      {customControls && project.videoUrl && !failed && (
+        <PlaybackControls key={project.videoUrl} video={video} />
       )}
       {!expanded && project.videoUrl && !failed && (
         <>
