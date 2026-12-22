@@ -15,7 +15,7 @@
   .attach-button { width: 44px; height: 44px; border-radius: 9px; }
   .composer-options { gap: 7px; }
   .composer-select { font-size: 13px; }
-  .projects-page { padding: 30px 20px; }
+  .projects-page { padding: 30px 20px 55px; }
   .library-toolbar { flex-wrap: wrap; }
   .section-heading { align-items: flex-start; }
   .section-heading p { line-height: 1.6; }

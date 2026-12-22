@@ -77,11 +77,7 @@ export function Sidebar({ projects, onOpenProject, view, expanded, onToggle, onN
             {visible.map(project => (
               <button className="rail-item" key={project.id} title={project.title}
                 onClick={() => onOpenProject(project)}>
-                <svg className="recent-video" width="19" height="19" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                    <rect x="2" y="4" width="20" height="16" rx="5" />
-                    <path d="M10 8.8 15.5 12 10 15.2Z" strokeLinejoin="round" fill="currentColor" />
-                  </svg>
+                <Icon name="video" className="recent-video" size={19} />
                 <span>{project.title}</span>
               </button>
             ))}

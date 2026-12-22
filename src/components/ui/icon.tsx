@@ -1,6 +1,17 @@
 import type { SVGProps } from "react";
 
 const paths = {
+  trash: "M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7",
+  pip: "M10 20H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v5M9 8l5 3-5 3ZM16 21v-6h6m-6 0 6 6",
+  pause: "M5 4h4v16H5ZM15 4h4v16h-4Z",
+  volumeOn: "M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6m3-9q6 6 0 12",
+  volumeOff: "M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5",
+  fullscreen: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
+  star: "m12 2 3 6.4 7 .9-5.1 4.9 1.3 7L12 18l-6.2 3.2 1.3-7L2 9.3l7-.9Z",
+  download: "M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4",
+  quote: "M5 14V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2M6 13H3v4h3v-4m0 4-2 4m9-8h-3v4h3v-4m0 4-2 4",
+  more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0m7 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0m7 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
+  pencil: "M4 16 16.5 3.5a2 2 0 0 1 3 3L7 19H4Zm10-10 3 3M3 22h18",
   upgrade: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 17V7m-4 4 4-4 4 4",
   devices: "M11 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2M8 17v4m-3 0h6M16 10h5a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1ZM18 19h1",
   person: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21a9 7 0 0 1 18 0Z",
@@ -24,7 +35,7 @@ const paths = {
   link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
   upload: "M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5",
   clock: "M12 8v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
-  film: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 9.5h18M8 4l2 5.5M14 4l2 5.5M10.5 12.5L14.5 15L10.5 17.5Z",
+  video: "M10 8.8 15.5 12 10 15.2Z",
   folder: "M3 5h6l2 3h10v12H3Z",
   help: "M9 9a3 3 0 1 1 4 3v2m-1 3h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
   sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
@@ -52,13 +63,14 @@ export function Icon({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.65"
+      strokeWidth={name === "video" ? 1.6 : 1.65}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       {...props}
     >
-      <path d={paths[name]} />
+      {name === "video" && <rect x="2" y="4" width="20" height="16" rx="5" />}
+      <path d={paths[name]} fill={name === "video" ? "currentColor" : undefined} />
       {name === "library" && (
         <g className="library-lines">
           <path d="M5 6h14" />

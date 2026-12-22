@@ -12,17 +12,9 @@
 .project-skeleton .project-thumbnail {
   background: color-mix(in srgb, var(--foreground) 6%, var(--surface-raised));
 }
-.project-skeleton .project-type,
-.project-skeleton .project-duration {
-  background: color-mix(in srgb, var(--foreground) 15%, var(--surface-raised));
-}
-.project-skeleton .project-type { width: 92px; height: 28px; }
+.project-skeleton .project-type { position: absolute; top: 10px; right: 10px; width: 124px; height: 34px; }
 .project-skeleton .project-duration { width: 46px; height: 24px; }
-.project-skeleton .title-line { width: 86%; height: 14px; margin: 4px 0 11px; }
-.project-skeleton .detail-line { width: 55%; height: 11px; margin-bottom: 19px; }
-.project-skeleton .skeleton-card:nth-child(even) .title-line { width: 72%; }
-.project-skeleton .status-badge { width: 55px; height: 24px; }
-.project-skeleton .date-line { width: 64px; height: 10px; }
+.project-skeleton .title-line { flex: 1; height: 14px; }
 @media (prefers-reduced-motion: no-preference) {
   .project-skeleton .placeholder,
   .project-skeleton .project-thumbnail {

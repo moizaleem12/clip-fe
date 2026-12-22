@@ -1,87 +1,87 @@
-import Image from "next/image";
+import { ProjectActions } from "./project-actions";
+import { useState } from "react";
+import { VideoPreview } from "@/src/components/media/video-preview";
 import { Icon } from "@/src/components/ui/icon";
 import type { Project } from "@/src/types/project";
 
-export function ProjectCard({
-  project,
-  onOpen,
-}: {
+type Props = {
   project: Project;
+  active: boolean;
+  onPreview: (active: boolean) => void;
   onOpen: (project: Project) => void;
-}) {
-  const showRealPoster = Boolean(project.posterUrl);
-  const showArtwork = !showRealPoster && project.kind === "generate";
+  onDelete: (project: Project) => void;
+  notify: (message: string) => void;
+  onReuse: (project: Project) => void;
+};
+
+export function ProjectCard({ project, active, onPreview, onOpen, onReuse, onDelete, notify }: Props) {
+  const [brokenPoster, setBrokenPoster] = useState<string>();
+  const [brokenSource, setBrokenSource] = useState<string>();
+  const poster = project.posterUrl !== brokenPoster ? project.posterUrl : undefined;
+  const ready = project.status === "Ready" || project.status === "Completed";
+  const playable = ready && Boolean(project.videoUrl) && project.videoUrl !== brokenSource;
+  const previewing = active && playable;
+
+  function startPreview() {
+    if (playable && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onPreview(true);
+    }
+  }
+
+  function open() {
+    onPreview(false);
+    onOpen(project);
+  }
+
+  const source = poster || (project.kind === "generate" ? `/art/${project.artwork}.svg` : undefined);
+  const prompt = project.prompt?.trim();
+  const label = prompt && !/^https?:/i.test(prompt) ? prompt : project.title;
+  const reuse = () => onReuse({ ...project, prompt: prompt || project.source || project.title });
 
   return (
-    <button className="project-card" onClick={() => onOpen(project)}>
-      <div className="project-thumbnail">
-        {showRealPoster ? (
-          // Backend-served extracted video frame from FFmpeg.
+    <article
+      className="project-card preview-card"
+      style={source ? { backgroundImage: `url("${source}")` } : undefined}
+      onPointerEnter={event => { if (event.pointerType !== "touch") startPreview(); }}
+      onPointerLeave={() => onPreview(false)}
+      onPointerCancel={() => onPreview(false)}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onPreview(false);
+      }}
+    >
+      <button type="button" className="project-thumbnail" aria-label={`Open ${project.title}, ${project.status}, ${project.duration}`}
+        onClick={open} onFocus={event => { if (event.currentTarget.matches(":focus-visible")) startPreview(); }}>
+        {source ? (
+          // Backend posters are served directly by the media endpoint.
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={project.posterUrl}
-            alt={project.title}
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-            }}
-          />
-        ) : showArtwork ? (
-          <Image
-            src={`/art/${project.artwork}.svg`}
-            alt=""
-            fill
-            sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
-          />
+          <img className="project-poster" src={source} alt="" onError={() => setBrokenPoster(source)} />
         ) : (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "grid",
-              placeItems: "center",
-              padding: "16px",
-              textAlign: "center",
-              fontSize: "12px",
-              color: "var(--muted-foreground)",
-            }}
-          >
-            <span>
-              {project.status === "Failed"
-                ? "Ingestion failed"
-                : project.jobStage || "Preparing source video…"}
-            </span>
-          </div>
-        )}
-        <span className="project-type">
-          <Icon
-            name={project.kind === "generate" ? "sparkle" : "scissors"}
-            size={13}
-          />
-          {project.kind === "generate" ? "AI video" : "Highlights"}
-        </span>
-        {project.videoUrl && (
-          <span className="thumbnail-play">
-            <Icon name="play" size={21} />
+          <span className="project-fallback">
+            <Icon name="video" size={24} />
+            {project.status === "Failed" ? "Ingestion failed"
+              : ready ? (playable ? "Open video" : "Preview unavailable")
+              : project.jobStage || "Preparing source video…"}
+            {!ready && <small>{project.status === "Preparing" ? `${project.progress ?? 0}%` : project.detail}</small>}
           </span>
         )}
-        <span className="project-duration">{project.duration}</span>
-      </div>
-      <div className="project-info">
-        <h3>{project.title}</h3>
-        <p>{project.detail}</p>
-        <div className="project-footer">
-          <span
-            className={`status-badge ${project.status === "Draft" || project.status === "Failed" ? "draft" : ""}`}
-          >
-            {project.status}
+        {previewing && (
+          <VideoPreview key={project.videoUrl} project={project} active
+            onPlaybackError={() => setBrokenSource(project.videoUrl)} />
+        )}
+        {!previewing && <span className="project-duration">{project.duration}</span>}
+      </button>
+      <ProjectActions project={project} onOpen={open} onReuse={reuse} onDelete={onDelete} notify={notify} />
+      <div className="project-strip">
+        <button type="button" className="project-label" onClick={open} title={label} tabIndex={-1}>
+          <span className="project-mini" style={source ? { backgroundImage: `url("${source}")` } : undefined}>
+            {!source && <Icon name="video" size={16} />}
           </span>
-          <span>{project.createdAt || "Just now"}</span>
-        </div>
+          <span>{label}</span>
+        </button>
+        <button type="button" className="project-edit" onClick={reuse} title="Edit prompt" aria-label="Edit prompt">
+          <Icon name="pencil" size={17} />
+        </button>
       </div>
-    </button>
+    </article>
   );
 }

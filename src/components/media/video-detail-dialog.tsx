@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { VideoPreview } from "./video-preview";
 import { Icon } from "@/src/components/ui/icon";
-import { Button } from "@/src/components/ui/button";
+import { FavoriteButton } from "@/src/components/projects/favorite-button";
 import type { Project } from "@/src/types/project";
 import type { PreviewOrigin } from "@/src/components/generate/studio-video-card";
 
@@ -12,7 +12,13 @@ export function VideoDetailDialog({ project, origin, onClose, onReuse }: Props) 
   const dialog = useRef<HTMLDialogElement>(null);
   const closing = useRef(false);
   const originTransform = useRef("scale(.96)");
-  const [copyStatus, setCopyStatus] = useState("");
+  const [notice, setNotice] = useState("");
+  const [brokenPoster, setBrokenPoster] = useState<string>();
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 2400);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -40,54 +46,89 @@ export function VideoDetailDialog({ project, origin, onClose, onReuse }: Props) 
     onClose();
   }
 
+  const media = project.mediaMetadata;
+  const prompt = project.prompt?.trim() || project.source;
+  const source = project.source && /^https?:\/\//i.test(project.source) ? project.source : null;
+  const poster = project.posterUrl !== brokenPoster ? project.posterUrl : null;
+  const dimensions = media?.width && media.height ? media.width / media.height : 16 / 9;
+
   async function copyPrompt() {
-    try { await navigator.clipboard.writeText(project.prompt || ""); setCopyStatus("Prompt copied"); }
-    catch { setCopyStatus("Copy unavailable. Select the prompt text to copy it."); }
-  }
-
-  const eyebrowLabel = project.videoUrl
-    ? "SOURCE VIDEO"
-    : project.status === "Preparing"
-      ? "INGESTING VIDEO"
-      : project.status === "Failed"
-        ? "INGESTION FAILED"
-        : "PROJECT PREVIEW";
-
-  let statusNote: string | null = null;
-  if (project.kind === "highlights") {
-    if (project.videoUrl) {
-      statusNote =
-        "Original source video is ready for playback. AI highlight detection and clip cutting are not implemented yet.";
-    } else if (project.status === "Preparing") {
-      statusNote = `Ingesting original video: ${project.jobStage || "Processing"} (${project.progress ?? 0}%).`;
-    } else if (project.status === "Failed") {
-      statusNote = project.errorMessage || "Could not ingest this video URL.";
+    if (!prompt) return;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setNotice("Copied to clipboard");
+    } catch {
+      setNotice("Copy unavailable. Select the text instead.");
     }
-  } else if (!project.videoUrl) {
-    statusNote =
-      "This project has preview artwork only. AI video generation is not connected yet.";
   }
 
   return (
-    <dialog ref={dialog} className="video-detail-dialog" aria-labelledby="video-detail-title" onCancel={event => { event.preventDefault(); void close(); }} onClick={event => { if (event.target === event.currentTarget) void close(); }}>
+    <dialog ref={dialog} className="video-detail-dialog" aria-labelledby="video-detail-title"
+      onCancel={event => { event.preventDefault(); void close(); }}>
+      <button className="viewer-close" aria-label="Close video" onClick={() => void close()}>
+        <Icon name="close" size={23} />
+      </button>
       <div className="video-detail-layout">
-        <section className="video-detail-stage" aria-label="Video player"><VideoPreview project={project} expanded /></section>
-        <aside className="video-detail-panel">
-          <header><span className="video-detail-eyebrow">{eyebrowLabel}</span><button className="icon-button" aria-label="Close video" onClick={() => void close()}><Icon name="close" /></button></header>
-          <h2 id="video-detail-title">{project.title}</h2>
-          <div className="video-detail-tags"><span>{project.detail}</span>{project.videoUrl && <span>{project.duration}</span>}</div>
-          <div className="video-prompt-heading"><h3>Prompt</h3><button className="text-button" onClick={copyPrompt} disabled={!project.prompt}>Copy</button></div>
-          <p className="video-full-prompt">{project.prompt || "No prompt attached to this video."}</p>
-          {project.source && <div className="video-source"><h3>Source</h3><p>{project.source}</p></div>}
-          <p className="copy-status" role="status">{copyStatus}</p>
-          <div className="video-detail-actions">
-            <Button disabled={!project.prompt} onClick={() => onReuse(project)}><Icon name="refresh" size={17} /> Reuse prompt</Button>
-            {project.videoUrl && <a className="button button--secondary" href={project.videoUrl} download={`${project.title}.mp4`}>Download source video</a>}
+        <section className="video-detail-stage" aria-label="Video player"
+          onClick={event => { if (event.target === event.currentTarget) void close(); }}>
+          <div className="viewer-frame" style={{ aspectRatio: dimensions, width: `min(100%, ${dimensions * 100}cqh)` }}>
+            <VideoPreview project={project} expanded />
           </div>
-          {statusNote && <p className="video-detail-note">{statusNote}</p>}
+        </section>
+        <aside className="video-detail-panel">
+          <header className="viewer-toolbar">
+            {project.videoUrl && (
+              <a href={project.videoUrl} download={`${project.title}.mp4`} aria-label="Download source video">
+                <Icon name="download" size={18} /> Download
+              </a>
+            )}
+            <FavoriteButton id={project.id} notify={setNotice} />
+            {prompt && (
+              <button onClick={copyPrompt} title="Copy prompt" aria-label="Copy prompt">
+                <Icon name="quote" size={19} />
+              </button>
+            )}
+            {poster && (
+              // The source poster is served by the project API.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={poster} alt="" onError={() => setBrokenPoster(poster)} />
+            )}
+          </header>
+          <div className="viewer-description">
+            <h2 id="video-detail-title">{project.title}</h2>
+            {prompt && prompt !== source && prompt !== project.title && (
+              <p className="video-full-prompt">{prompt}</p>
+            )}
+            {source && <a className="viewer-source" href={source} target="_blank" rel="noreferrer">
+              <Icon name="link" size={16} />{source}
+            </a>}
+            {!project.videoUrl && <p>{project.errorMessage || project.jobStage || project.detail}</p>}
+          </div>
+          <div className="viewer-bottom">
+            <span role="status">{notice}</span>
+            <div className="viewer-tags">
+              <span>{project.videoUrl ? "Source video" : project.status}</span>
+              {media?.height && <span>{media.height}p</span>}
+              <span>{project.duration}</span>
+              {project.contentStyle && <span>{project.contentStyle}</span>}
+            </div>
+            <details className="viewer-info">
+              <summary>More info <Icon name="help" size={15} /></summary>
+              <dl>
+                <dt>Created</dt><dd>{project.createdAt}</dd>
+                {media && <><dt>Resolution</dt><dd>{media.width} × {media.height}</dd></>}
+                {media?.fps && <><dt>Frame rate</dt><dd>{media.fps} fps</dd></>}
+                {project.aspectRatio && <><dt>Clip ratio</dt><dd>{project.aspectRatio}</dd></>}
+              </dl>
+            </details>
+            {prompt && (
+              <button className="viewer-reuse" onClick={() => onReuse({ ...project, prompt })}>
+                <Icon name="pencil" size={18} /> Reuse prompt
+              </button>
+            )}
+          </div>
         </aside>
       </div>
     </dialog>
   );
 }
-

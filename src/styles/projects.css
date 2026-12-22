@@ -101,92 +101,143 @@
     transform 0.2s,
     box-shadow 0.2s;
 }
-button.project-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
-}
 .project-thumbnail {
-  aspect-ratio: 1.68;
+  display: block;
   position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
   overflow: hidden;
-  background: var(--muted);
 }
-.project-thumbnail img {
-  object-fit: cover;
-  transition: transform 0.4s;
-}
-button.project-card:hover img {
-  transform: scale(1.04);
-}
-.project-type {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  border-radius: 5px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: #fffaf0;
-  background: #16252377;
-  backdrop-filter: blur(8px);
-  padding: 5px 7px;
-  font-size: 12px;
-}
-.project-duration {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  background: #162523aa;
+.preview-card {
+  position: relative;
+  align-self: start;
+  isolation: isolate;
+  background: #262626 center / cover;
+  border: none;
+  /* Clip the poster and glass together so their rounded edges do not bleed. */
+  border-radius: 0;
+  clip-path: inset(0 round calc(var(--radius) + 4px));
   color: white;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  padding: 3px 5px;
-  border-radius: 4px;
 }
-.thumbnail-play {
+.preview-card::before {
+  content: "";
+  position: absolute;
+  inset: -36px;
+  background: inherit;
+  filter: blur(26px) brightness(.55);
+  z-index: -1;
+}
+.preview-card .project-thumbnail {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+.project-poster, .project-fallback, .project-thumbnail .media-preview {
   position: absolute;
   inset: 0;
-  margin: auto;
-  height: 38px;
-  width: 38px;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.project-fallback {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 24px;
+  font-size: 13px;
+  color: #ffffffcf;
+}
+.project-thumbnail .media-preview {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s;
+  background: transparent;
+}
+.project-thumbnail .media-preview[data-playing="true"],
+.project-thumbnail .media-progress { opacity: 1; }
+.project-thumbnail .media-backdrop, .project-thumbnail .media-play-hint { display: none; }
+.project-thumbnail .media-progress { inset: auto 10px 8px; height: 2px; }
+.project-thumbnail .media-progress span { position: relative; }
+.project-duration {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  padding: 3px 6px;
+  background: #0008;
+  color: white;
+  font-size: 11px;
+  border-radius: 5px;
+}
+.project-strip, .project-label, .project-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.project-strip {
+  padding: 12px 14px;
+  color: var(--card-foreground);
+  background: linear-gradient(115deg,
+    color-mix(in srgb, var(--card) 88%, transparent),
+    color-mix(in srgb, var(--card) 74%, transparent));
+  backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: inset 0 1px 0 #ffffff30;
+}
+.project-label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 550;
+}
+.project-label > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.project-mini, .project-edit, .project-actions > :is(a,button) {
   display: grid;
   place-items: center;
-  color: white;
-  background: #ffffff18;
-  border: 1px solid #ffffff50;
-  border-radius: 50%;
-  opacity: 0;
-  transition: opacity 0.2s;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 7px;
+  color: inherit;
+  cursor: pointer;
 }
-button.project-card:hover .thumbnail-play,
-.project-card:focus-visible .thumbnail-play {
-  opacity: 1;
+.project-mini { background: var(--muted) center / cover; }
+.project-edit {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
-.project-info {
-  padding: 15px;
-}
-.project-info h3 {
-  font-size: 14px;
-  font-weight: 550;
-  letter-spacing: -0.2px;
+.project-edit:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.project-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  gap: 0;
+  padding: 1px 3px;
   color: var(--card-foreground);
-  line-height: 1.5;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 9%, transparent);
+  backdrop-filter: blur(14px);
+  border-radius: 10px;
 }
-.project-info p {
-  font-size: 12px;
-  margin-top: 5px;
-  color: var(--muted-foreground);
+.project-actions > button[aria-pressed=true] { color: var(--primary); }
+.project-actions > :is(a,button):hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.preview-card :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) {
+  .project-actions { transition: opacity .18s; }
+  .preview-card:not(:hover,:has(:focus-visible)) .project-actions:not([data-open=true]) { opacity: 0; pointer-events: none; }
 }
-.project-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-  margin-top: 15px;
-  font-size: 12px;
-  color: var(--muted-foreground);
+@media (hover: none) {
+  .project-actions > :is(a,button) { width: 38px; height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-thumbnail .media-preview, .project-actions { transition: none; }
 }
 .status-badge {
   font-size: 12px;
@@ -245,4 +296,22 @@ button.project-card:hover .thumbnail-play,
   background: var(--muted);
   border-radius: var(--radius-panel);
   font-size: 14px;
+}
+.preview-card .project-fallback { background: var(--muted); color: var(--foreground); }
+.project-fallback small {
+  color: var(--muted-foreground);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.project-thumbnail .media-progress span::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -2px;
+  height: 6px;
+  width: 2px;
+  background: white;
 }

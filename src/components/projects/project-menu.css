@@ -1,0 +1,53 @@
+.preview-card .project-actions[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+.project-menu, .delete-project {
+  position: fixed;
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  backdrop-filter: blur(20px);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  font-size: 14px;
+}
+.project-menu {
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  width: min(188px, 100vw - 16px);
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  box-shadow: 0 6px 24px #0002;
+  overflow-y: auto;
+}
+.project-menu :is(button,a) {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+}
+.project-menu :is(button,a):hover { background: var(--muted); }
+.project-menu hr { margin: 4px 5px; border-color: var(--border); }
+.project-menu .delete-action, .delete-project [role=alert] { color: #bd3321; }
+.dark :is(.project-menu .delete-action, .delete-project [role=alert]) { color: #ff856c; }
+.project-menu button[aria-pressed=true] svg { color: var(--primary); }
+.delete-project { margin: auto; padding: 24px; width: min(410px, 100vw - 32px); }
+.delete-project::backdrop { background: #0007; }
+.delete-project h2 { font-size: 19px; font-weight: 600; }
+.delete-project p { margin-top: 12px; overflow-wrap: anywhere; }
+.delete-project footer { display: flex; justify-content: end; gap: 10px; margin-top: 24px; }
+.delete-project button { background: var(--muted); border-radius: 9px; padding: 9px 16px; }
+.delete-project button:last-child { background: #bd3321; color: white; }
+.delete-project button:disabled { opacity: .6; }
+

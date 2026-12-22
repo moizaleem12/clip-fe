@@ -11,9 +11,13 @@ type Props = {
   onRetry: () => void;
   onStart: () => void;
   onOpen: (project: Project) => void;
+  onDelete: (project: Project) => void;
+  notify: (message: string) => void;
+  onReuse: (project: Project) => void;
 };
 
-export function ProjectLibrary({ projects, state, onRetry, onStart, onOpen }: Props) {
+export function ProjectLibrary({ projects, state, onRetry, onStart, onOpen, onReuse, onDelete, notify }: Props) {
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const visible = videoGenerationEnabled ? projects : projects.filter(p => p.kind === "highlights");
@@ -63,12 +67,25 @@ export function ProjectLibrary({ projects, state, onRetry, onStart, onOpen }: Pr
             )}
             <label className="search-field">
               <Icon name="search" size={17} />
-              <input value={query} onChange={event => setQuery(event.target.value)}
+              <input value={query} onChange={event => { setPreviewId(null); setQuery(event.target.value); }}
                 placeholder="Search projects…" aria-label="Search projects" />
             </label>
           </div>
           <div className="project-grid">
-            {filtered.map(project => <ProjectCard key={project.id} project={project} onOpen={onOpen} />)}
+            {filtered.map(project => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                active={previewId === project.id}
+                onPreview={active => setPreviewId(current =>
+                  active ? project.id : current === project.id ? null : current
+                )}
+                onOpen={onOpen}
+                onDelete={onDelete}
+                notify={notify}
+                onReuse={onReuse}
+              />
+            ))}
           </div>
         </>
       )}

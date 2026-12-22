@@ -18,13 +18,10 @@ export function ProjectSkeleton() {
               <span className="project-type placeholder" />
               <span className="project-duration placeholder" />
             </div>
-            <div className="project-info">
-              <div className="placeholder title-line" />
-              <div className="placeholder detail-line" />
-              <div className="project-footer">
-                <span className="status-badge placeholder" />
-                <span className="placeholder date-line" />
-              </div>
+            <div className="project-strip">
+              <span className="project-mini placeholder" />
+              <span className="placeholder title-line" />
+              <span className="project-edit placeholder" />
             </div>
           </div>
         ))}

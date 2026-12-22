@@ -7,6 +7,6 @@
 .composer-heading > p { font-size: 21px; letter-spacing: -.7px; font-weight: 600; margin-bottom: 14px; color: var(--muted-foreground); }
 .composer-heading > p span { color: var(--primary); }
 h1 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(32px, 3.4vw, 46px); line-height: 1.2; letter-spacing: -1.3px; color: var(--card-foreground); }
-.projects-page { max-width: var(--content-width); margin: auto; padding: 50px 42px; }
+.projects-page { padding: 50px 42px 80px; }
 .generate-page-wrap { padding: 0; min-height: 100dvh; overflow: visible; }
 

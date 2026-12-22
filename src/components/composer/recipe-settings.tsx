@@ -41,7 +41,7 @@ export function RecipeSettings({ value, change }: Props) {
   return <>
     <section className="preview-panel recipe-bar">
       <strong>Recipe</strong>
-      <SelectMenu label="Recipe" value={name} options={presets.map(item => ({value:item.name, label:item.name, icon:"film"}))}
+      <SelectMenu label="Recipe" value={name} options={presets.map(item => ({value:item.name, label:item.name, icon:"video"}))}
         onChange={next => { setName(next); change(presets.find(item => item.name === next)!.recipe); }} />
       <button type="button" onClick={() => setSaving(!saving)}>{saving ? "Cancel" : "Save as new"}</button>
       {saving && <form onSubmit={event => {
