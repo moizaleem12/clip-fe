@@ -101,7 +101,7 @@
     transform 0.2s,
     box-shadow 0.2s;
 }
-.project-card:hover {
+button.project-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
@@ -115,7 +115,7 @@
   object-fit: cover;
   transition: transform 0.4s;
 }
-.project-card:hover img {
+button.project-card:hover img {
   transform: scale(1.04);
 }
 .project-type {
@@ -158,7 +158,7 @@
   opacity: 0;
   transition: opacity 0.2s;
 }
-.project-card:hover .thumbnail-play,
+button.project-card:hover .thumbnail-play,
 .project-card:focus-visible .thumbnail-play {
   opacity: 1;
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "@/src/components/ui/icon";
 import { videoGenerationEnabled } from "@/src/lib/features";
 import type { Project } from "@/src/types/project";
+import { ProjectSkeleton } from "./project-skeleton";
 import { ProjectCard } from "./project-card";
 
 type Props = {
@@ -34,8 +35,8 @@ export function ProjectLibrary({ projects, state, onRetry, onStart, onOpen }: Pr
           <p>Track your highlights projects and preview source videos.</p>
         </div>
       </div>
-      {state === "loading" && (
-        <div className="project-feedback" role="status">Loading projects…</div>
+      {state === "loading" && !visible.length && (
+        <ProjectSkeleton />
       )}
       {state === "error" && (
         <div className="project-feedback" role="alert">

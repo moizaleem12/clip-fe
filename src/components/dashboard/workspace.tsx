@@ -22,8 +22,8 @@ import { subscribeToProject } from "@/src/lib/project-events";
 import type { BackendProject } from "@/src/types/api";
 import type { CreationMode, Project, WorkspaceView } from "@/src/types/project";
 
-export function Workspace() {
-  const [view, setView] = useState<WorkspaceView>("home");
+export function Workspace({ initialView }: { initialView: "home" | "projects" }) {
+  const [view, setView] = useState<WorkspaceView>(initialView);
   const [mode, setMode] = useState<CreationMode>("highlights");
   const { dark, toggleTheme } = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -45,7 +45,6 @@ export function Workspace() {
       setSelected(null);
       setExpanded(false);
     }
-    restoreView();
     window.addEventListener("popstate", restoreView);
     return () => window.removeEventListener("popstate", restoreView);
   }, []);
