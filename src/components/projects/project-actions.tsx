@@ -78,7 +78,12 @@ export function ProjectActions({ project, onOpen, onReuse, onDelete, notify }: P
         <Icon name="more" size={18} />
       </button>
       {typeof document !== "undefined" && createPortal(
-      <div ref={popup} id={menuId} popover="auto" className="project-menu" onToggle={event => {
+      <div ref={popup} id={menuId} popover="auto" className="project-menu"
+        onBeforeToggle={event => {
+          // The browser can paint a popover before the queued toggle event.
+          if (event.newState === "open") event.currentTarget.style.visibility = "hidden";
+        }}
+        onToggle={event => {
         const menu = event.currentTarget;
         const visible = menu.matches(":popover-open");
         setOpen(visible);
@@ -90,6 +95,7 @@ export function ProjectActions({ project, onOpen, onReuse, onDelete, notify }: P
         menu.style.maxHeight = Math.max(above, below) + "px";
         menu.style.right = Math.max(8, window.innerWidth - rect.right) + "px";
         menu.style.top = (flip ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + "px";
+        menu.style.visibility = "visible";
         if (trigger.current.matches(":focus-visible")) {
           menu.querySelector("button")?.focus({ preventScroll: true });
         }
