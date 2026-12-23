@@ -70,7 +70,7 @@ async function requestJson<T>(path: string, validate: (body: T) => boolean, init
       cache: "no-store",
       headers: {
         Accept: "application/json",
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
         ...init?.headers,
       },
     });
@@ -157,4 +157,26 @@ export function getTranscript(id: string, signal?: AbortSignal) {
 export function startTranscription(id: string, signal?: AbortSignal) {
   return requestJson<Transcript>(`/api/v1/projects/${encodeURIComponent(id)}/transcribe`,
     body => validTranscript(body, id), { method: "POST", signal });
+}
+
+// CLIP-49 will supply the multipart route. Keep uploads opt-in until it is confirmed.
+export function projectUploadPath() {
+  const path = process.env.NEXT_PUBLIC_PROJECT_UPLOAD_PATH?.trim();
+  return path && /^\/api\/v1\/projects\/[\w/-]+$/.test(path) ? path : null;
+}
+
+export async function uploadProjectVideo(file: File, signal: AbortSignal): Promise<BackendProject> {
+  const path = projectUploadPath();
+  if (!path) throw new ApiClientError("Video uploads are unavailable.");
+  if (!file.size || !["video/mp4", "video/quicktime", "video/webm"].includes(file.type)) {
+    throw new ApiClientError("Choose a non-empty MP4, MOV or WebM video.");
+  }
+  const body = new FormData();
+  body.append("file", file);
+  body.append("rights_confirmed", "true");
+  const response = await requestJson<{ project: BackendProject }>(path, data =>
+    isProject(data.project) && data.project.kind === "highlights" && data.project.status !== "draft",
+    { method: "POST", body, signal, redirect: "error" },
+  );
+  return response.project;
 }

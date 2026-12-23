@@ -1,3 +1,4 @@
+import type { UploadTarget } from "./video-upload";
 import { LocalVideoPreview } from "./local-video-preview";
 import { videoGenerationEnabled } from "@/src/lib/features";
 import { useRef, useState } from "react";
@@ -17,6 +18,7 @@ type Props = {
   variant?: "default" | "bottom";
   submitLabel?: string;
   initialPrompt?: string;
+  uploadTarget?: UploadTarget;
 };
 
 export function PromptComposer({
@@ -26,6 +28,7 @@ export function PromptComposer({
   variant = "default",
   submitLabel,
   initialPrompt = "",
+  uploadTarget,
 }: Props) {
   const [content, setContent] = useState(initialPrompt);
   const [prevInitialPrompt, setPrevInitialPrompt] = useState(initialPrompt);
@@ -145,6 +148,7 @@ export function PromptComposer({
         {picker}
         <LocalVideoPreview
           key={selection}
+          uploadTarget={uploadTarget}
           file={file}
           ratio={ratio}
           mood={mood}
