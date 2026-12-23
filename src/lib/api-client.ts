@@ -5,6 +5,7 @@ import type {
   CreateProjectResponse,
   HealthResponse,
   ListProjectsResponse,
+  Transcript,
 } from "@/src/types/api";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
@@ -134,4 +135,26 @@ export async function deleteProject(id: string): Promise<void> {
     signal: AbortSignal.timeout(15000),
   });
   if (response.status !== 204) throw new ApiClientError("Could not delete project.", response.status);
+}
+
+export function validTranscript(body: Transcript, id: string) {
+  return body.project_id === id && typeof body.stage === "string" &&
+    ["queued", "extracting_audio", "transcribing", "ready", "failed"].includes(body.status) &&
+    (body.progress === undefined || Number.isFinite(body.progress)) &&
+    (body.text == null || typeof body.text === "string") &&
+    (body.error_message == null || typeof body.error_message === "string") &&
+    (body.segments === undefined || (Array.isArray(body.segments) && body.segments.every(cue =>
+      cue && Number.isInteger(cue.id) && Number.isFinite(cue.start) && cue.start >= 0 &&
+      Number.isFinite(cue.end) && cue.end >= cue.start && typeof cue.text === "string"
+    )));
+}
+
+export function getTranscript(id: string, signal?: AbortSignal) {
+  return requestJson<Transcript>(`/api/v1/projects/${encodeURIComponent(id)}/transcript`,
+    body => validTranscript(body, id), { signal });
+}
+
+export function startTranscription(id: string, signal?: AbortSignal) {
+  return requestJson<Transcript>(`/api/v1/projects/${encodeURIComponent(id)}/transcribe`,
+    body => validTranscript(body, id), { method: "POST", signal });
 }

@@ -5,6 +5,7 @@ export type SelectOption<T extends string> = {
   value: T;
   label: string;
   icon?: IconName;
+  fontFamily?: string;
 };
 
 type Props<T extends string> = {
@@ -93,7 +94,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
         if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); }
       }}>
         {selected.icon && <Icon name={selected.icon} size={18} />}
-        <span>{selected.label}</span>
+        <span style={{ fontFamily: selected.fontFamily }}>{selected.label}</span>
         <Icon name="chevron" size={13} className="select-menu-chevron" />
       </button>
       {open && (
@@ -112,7 +113,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
           {options.map((option, index) => (
             <button key={option.value} ref={element => { items.current[index] = element; }} type="button" role="menuitemradio" aria-checked={option.value === value} tabIndex={-1} className="select-menu-option" onClick={() => choose(option.value)}>
               {option.icon && <Icon name={option.icon} size={18} />}
-              <span className="select-menu-label">{option.label}</span>
+              <span className="select-menu-label" style={{ fontFamily: option.fontFamily }}>{option.label}</span>
               <span className="select-menu-check">{option.value === value && <Icon name="check" size={16} />}</span>
             </button>
           ))}

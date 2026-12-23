@@ -1,3 +1,4 @@
+import { useTranscript } from "@/src/lib/use-transcript";
 import { ProjectActions } from "./project-actions";
 import { useState } from "react";
 import { VideoPreview } from "@/src/components/media/video-preview";
@@ -15,6 +16,8 @@ type Props = {
 };
 
 export function ProjectCard({ project, active, onPreview, onOpen, onReuse, onDelete, notify }: Props) {
+  const { state } = useTranscript(project.id);
+  const transcript = state?.data;
   const [brokenPoster, setBrokenPoster] = useState<string>();
   const [brokenSource, setBrokenSource] = useState<string>();
   const poster = project.posterUrl !== brokenPoster ? project.posterUrl : undefined;
@@ -67,6 +70,11 @@ export function ProjectCard({ project, active, onPreview, onOpen, onReuse, onDel
         {previewing && (
           <VideoPreview key={project.videoUrl} project={project} active
             onPlaybackError={() => setBrokenSource(project.videoUrl)} />
+        )}
+        {!previewing && transcript && transcript.status !== "ready" && (
+          <span className="project-duration" style={{ left: 10, right: "auto" }}>
+            {transcript.status === "failed" ? "Transcript failed" : "Transcribing · " + (transcript.progress ?? 0) + "%"}
+          </span>
         )}
         {!previewing && <span className="project-duration">{project.duration}</span>}
       </button>
