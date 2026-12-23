@@ -1,0 +1,46 @@
+.transcript-panel {
+  flex: none;
+  border-block: 1px solid var(--border);
+  padding-block: 6px;
+  font-size: 14px;
+}
+.video-detail-dialog .transcript-panel button {
+  width: 100%;
+  justify-content: space-between;
+  padding: 9px 12px;
+  text-align: left;
+  background: transparent;
+}
+.transcript-panel [aria-expanded=true] svg { transform: rotate(90deg); }
+.transcript-panel p {
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+}
+.video-detail-dialog .transcript-panel .transcript-action {
+  justify-content: center;
+  background: var(--muted);
+  margin-block: 6px;
+}
+.transcript-cues {
+  max-height: min(36dvh, 360px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.video-detail-dialog .transcript-cues button {
+  justify-content: start;
+  align-items: baseline;
+  font-weight: 400;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.transcript-cues span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.video-detail-dialog .transcript-cues [aria-current=time] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  box-shadow: inset 3px 0 var(--primary);
+}

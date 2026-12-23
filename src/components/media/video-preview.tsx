@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { PlaybackControls } from "./playback-controls";
 import type { Project } from "@/src/types/project";
 import { Icon } from "@/src/components/ui/icon";
 
-type Props = { project: Project; active?: boolean; expanded?: boolean; onPlaybackError?: () => void };
+type Props = { captionHost?: (node: HTMLDivElement | null) => void; playerRef?: RefObject<HTMLVideoElement | null>; project: Project; active?: boolean; expanded?: boolean; onPlaybackError?: () => void };
 
-export function VideoPreview({ project, active = false, expanded = false, onPlaybackError }: Props) {
-  const video = useRef<HTMLVideoElement>(null);
+export function VideoPreview({ captionHost, playerRef, project, active = false, expanded = false, onPlaybackError }: Props) {
+  const localVideo = useRef<HTMLVideoElement>(null);
+  const video = playerRef ?? localVideo;
   const [customControls] = useState(() =>
     expanded && typeof window !== "undefined" && document.fullscreenEnabled &&
     window.matchMedia("(pointer: fine)").matches
@@ -37,7 +38,7 @@ export function VideoPreview({ project, active = false, expanded = false, onPlay
       if (player.readyState > 0) player.currentTime = 0;
     }
     return () => { cancelled = true; player.pause(); };
-  }, [active, expanded, project.videoUrl]);
+  }, [active, expanded, project.videoUrl, video]);
 
   useEffect(() => {
     if (failed) onPlaybackError?.();
@@ -108,6 +109,7 @@ export function VideoPreview({ project, active = false, expanded = false, onPlay
           </span>
         </>
       )}
+      {captionHost && !failed && <div ref={captionHost} />}
       {customControls && project.videoUrl && !failed && (
         <PlaybackControls key={project.videoUrl} video={video} />
       )}

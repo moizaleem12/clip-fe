@@ -5,6 +5,9 @@ import { test } from "node:test";
 // Resolve the same import alias used by Next when running TypeScript directly in Node.
 registerHooks({
   resolve(name, context, next) {
+    if (name === "./project-events" && context.parentURL.endsWith("/transcript-jobs.ts")) {
+      return next(new URL("../src/lib/project-events.ts", import.meta.url).href, context);
+    }
     if (name === "@/src/lib/api-client") {
       return next(new URL("../src/lib/api-client.ts", import.meta.url).href, context);
     }
@@ -164,4 +167,116 @@ test("SSE cleanup ignores late events and reports permanent disconnects", t => {
   current().readyState = 2;
   current().onerror();
   assert.equal(unavailable.mock.calls.length, 1);
+});
+
+test("transcription queues a bodyless POST and reads the same project", async t => {
+  const job = { project_id: "a/b", status: "queued", stage: "Queued" };
+  const fetch = mockResponse(t, job, 202);
+  assert.deepEqual(await api.startTranscription(job.project_id), job);
+  const [url, init] = fetch.mock.calls[0].arguments;
+  assert.ok(url.endsWith("/projects/a%2Fb/transcribe"));
+  assert.equal(init.method, "POST");
+  assert.equal(init.body, undefined);
+  const ready = { ...job, status: "ready", segments: [{ id: 0, start: 1, end: 2, text: "Hi" }] };
+  fetch.mock.mockImplementation(async () => Response.json(ready));
+  assert.deepEqual(await api.getTranscript(job.project_id), ready);
+  assert.ok(fetch.mock.calls[1].arguments[0].endsWith("/projects/a%2Fb/transcript"));
+});
+
+test("transcript preserves missing status and rejects wrong projects and invalid cues", async t => {
+  const fetch = mockResponse(t, { detail: "Missing" }, 404);
+  await assert.rejects(api.getTranscript("demo"), { status: 404 });
+  const ready = { project_id: "other", stage: "Done", status: "ready" };
+  fetch.mock.mockImplementation(async () => Response.json(ready));
+  await assert.rejects(api.getTranscript("demo"), { code: "invalid_response" });
+  fetch.mock.mockImplementation(async () => Response.json({
+    ...ready, project_id: "demo", segments: [{ id: 1, start: 10, end: 1, text: "Hi" }],
+  }));
+  await assert.rejects(api.getTranscript("demo"), { code: "invalid_response" });
+});
+
+const { TranscriptJobs } = await import("../src/lib/transcript-jobs.ts");
+
+test("transcription waits for ready, starts once and consumes only matching SSE events", async t => {
+  const current = fakeStream(t);
+  const job = { project_id: "demo", status: "queued", stage: "Queued" };
+  const fetch = mockResponse(t, job, 202);
+  const jobs = new TranscriptJobs();
+  const ready = map({ ...project, rights_confirmed: true });
+  jobs.observe(ready);
+  jobs.created({ ...ready, status: "Preparing" });
+  assert.equal(fetch.mock.calls.length, 0);
+  jobs.observe(ready);
+  jobs.observe(ready);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fetch.mock.calls.length, 1);
+  const stream = current();
+  stream.send("project_ready", project);
+  stream.send("transcript_ready", { ...job, project_id: "other", status: "ready" });
+  assert.equal(stream.closes, 0);
+  stream.send("transcript_update", { ...job, status: "transcribing", progress: 55 });
+  assert.equal(jobs.get("demo").data.progress, 55);
+  stream.send("transcript_ready", { ...job, status: "ready", text: "Done" });
+  assert.equal(stream.closes, 1);
+  assert.equal(jobs.get("demo").data.text, "Done");
+  jobs.observe(ready);
+  assert.equal(fetch.mock.calls.length, 1);
+});
+
+test("failed ingestion never starts a transcript", t => {
+  const jobs = new TranscriptJobs();
+  const fetch = mockResponse(t, {});
+  const ready = map({ ...project, rights_confirmed: true });
+  jobs.created({ ...ready, status: "Preparing" });
+  jobs.observe({ ...ready, status: "Failed" });
+  jobs.observe(ready);
+  assert.equal(fetch.mock.calls.length, 0);
+});
+
+test("refresh resumes transcription using one GET, failure closes SSE and allows retry", async t => {
+  const storage = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, "sessionStorage", previous); else delete globalThis.sessionStorage; });
+  const current = fakeStream(t);
+  const job = { project_id: "demo", status: "queued", stage: "Queued" };
+  const fetch = mockResponse(t, job);
+  const jobs = new TranscriptJobs();
+  await jobs.load("demo", true);
+  jobs.dispose();
+  assert.equal(current().closes, 1);
+  const resumed = new TranscriptJobs();
+  resumed.observe(map(project));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fetch.mock.calls.length, 2);
+  assert.ok(fetch.mock.calls[1].arguments[0].endsWith("/transcript"));
+  current().send("transcript_failed", { ...job, status: "failed" });
+  assert.equal(current().closes, 1);
+  assert.equal(resumed.get("demo").data.status, "failed");
+  await resumed.load("demo", true);
+  assert.equal(fetch.mock.calls[2].arguments[1].method, "POST");
+  resumed.remove("demo");
+  assert.equal(current().closes, 1);
+});
+
+const { captionFrames, frameAt } = await import("../src/lib/caption-timing.ts");
+
+test("captions reveal words progressively without changing the transcript", () => {
+  const segment = { start: 0, end: 8, text: "One two three four. Five six" };
+  const frames = captionFrames(segment);
+  assert.deepEqual(frames.map(f => f.words.join(" ")), ["One","One two","One two three","four.","Five","Five six"]);
+  assert.equal(frameAt(frames, 8), undefined);
+  assert.equal(segment.text, "One two three four. Five six");
+  assert.ok(captionFrames(segment, 1).every(f => f.words.length === 1));
+  assert.deepEqual(captionFrames({ ...segment, words: [null] }), frames);
+});
+
+test("word timings respect silence and exact seek boundaries", () => {
+  const frames = captionFrames({ start: 0, end: 5, text: "Wait here", words: [
+    { word: "Wait", start: 1, end: 2 }, { word: " here", start: 3, end: 4 },
+  ] });
+  assert.equal(frameAt(frames, 0.99), undefined);
+  assert.deepEqual(frameAt(frames, 1).words, ["Wait"]);
+  assert.equal(frameAt(frames, 2), undefined);
+  assert.deepEqual(frameAt(frames, 3).words, ["here"]);
 });

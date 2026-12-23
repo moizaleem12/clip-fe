@@ -100,3 +100,15 @@ export type BackendErrorResponse = {
     details?: BackendErrorDetail[];
   };
 };
+
+export type TranscriptSegment = { id: number; start: number; end: number; text: string; words?: { word: string; start: number; end: number }[] };
+
+export type Transcript = {
+  project_id: string;
+  status: "queued" | "extracting_audio" | "transcribing" | "ready" | "failed";
+  stage: string;
+  progress?: number;
+  text?: string | null;
+  segments?: TranscriptSegment[];
+  error_message?: string | null;
+};

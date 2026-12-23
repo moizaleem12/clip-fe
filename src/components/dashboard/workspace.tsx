@@ -1,5 +1,7 @@
 "use client";
 import "./toast.css";
+import { TranscriptContext } from "@/src/lib/use-transcript";
+import { TranscriptJobs } from "@/src/lib/transcript-jobs";
 import { useProfile } from "@/src/lib/use-profile";
 import { videoGenerationEnabled } from "@/src/lib/features";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -29,6 +31,8 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
   const [mode, setMode] = useState<CreationMode>("highlights");
   const { dark, toggleTheme } = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const [transcripts] = useState(() => new TranscriptJobs());
+  useEffect(() => () => transcripts.dispose(), [transcripts]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -120,6 +124,7 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
 
   useEffect(() => {
     const running = subscriptions.current;
+    projects.forEach(project => transcripts.observe(project));
     const active = new Set(projects.filter(isProjectIngestionActive).map(p => p.id));
     for (const [id, close] of running) {
       if (!active.has(id)) {
@@ -134,7 +139,7 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
       });
       running.set(id, close);
     }
-  }, [projects, showNotice]);
+  }, [projects, showNotice, transcripts]);
 
   function openProject(project: Project, origin?: PreviewOrigin) {
     setPreviewOrigin(origin);
@@ -182,6 +187,7 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
       });
       const response = await createProject(requestPayload);
       const created = mapBackendProjectToUi(response.project);
+      transcripts.created(created);
       setProjects(current => [created, ...current.filter(p => p.id !== created.id)]);
       if (nextView) {
         setPromptRequest({ text: "", key: 0 });
@@ -219,6 +225,7 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
 
   return (
     <div className={`app-shell ${dark ? "dark" : ""} ${expanded ? "nav-expanded" : ""}`}>
+      <TranscriptContext.Provider value={transcripts}>
       <a className="skip-link" href="#main">Skip to content</a>
       <Sidebar projects={projects} onOpenProject={project => { setExpanded(false); openProject(project); }} view={view} expanded={expanded} onToggle={() => setExpanded(!expanded)} onNavigate={navigate} onSettings={() => setSettingsOpen(true)} dark={dark} onToggleTheme={toggleTheme} />
       <div className="workspace-main">
@@ -256,11 +263,13 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
       </div>
       {deleting && <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)}
         onDeleted={id => {
+          transcripts.remove(id);
           setProjects(current => current.filter(project => project.id !== id));
           setDeleting(null);
           showNotice("Project deleted");
         }} />}
       {selected && <VideoDetailDialog project={selected} origin={previewOrigin} onClose={() => setSelected(null)} onReuse={reusePrompt} />}
+      </TranscriptContext.Provider>
       {settingsOpen && (
         <SettingsDialog onClose={() => setSettingsOpen(false)} />
       )}

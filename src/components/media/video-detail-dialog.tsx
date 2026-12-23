@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { TranscriptPanel } from "./transcript-panel";
 import { VideoPreview } from "./video-preview";
 import { Icon } from "@/src/components/ui/icon";
 import { FavoriteButton } from "@/src/components/projects/favorite-button";
@@ -8,7 +9,21 @@ import type { PreviewOrigin } from "@/src/components/generate/studio-video-card"
 
 type Props = { project: Project; origin?: PreviewOrigin; onClose: () => void; onReuse: (project: Project) => void };
 
+const scrollTimers = new WeakMap<HTMLElement, number>();
+
+function showScrollbar(target: EventTarget) {
+  if (!(target instanceof HTMLElement)) return;
+  window.clearTimeout(scrollTimers.get(target));
+  target.dataset.scrolling = "true";
+  scrollTimers.set(target, window.setTimeout(() => {
+    delete target.dataset.scrolling;
+    scrollTimers.delete(target);
+  }, 650));
+}
+
 export function VideoDetailDialog({ project, origin, onClose, onReuse }: Props) {
+  const [captionHost, setCaptionHost] = useState<HTMLDivElement | null>(null);
+  const player = useRef<HTMLVideoElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const closing = useRef(false);
   const originTransform = useRef("scale(.96)");
@@ -63,7 +78,7 @@ export function VideoDetailDialog({ project, origin, onClose, onReuse }: Props) 
   }
 
   return (
-    <dialog ref={dialog} className="video-detail-dialog" aria-labelledby="video-detail-title"
+    <dialog ref={dialog} onScrollCapture={event => showScrollbar(event.target)} className="video-detail-dialog" aria-labelledby="video-detail-title"
       onCancel={event => { event.preventDefault(); void close(); }}>
       <button className="viewer-close" aria-label="Close video" onClick={() => void close()}>
         <Icon name="close" size={23} />
@@ -72,7 +87,7 @@ export function VideoDetailDialog({ project, origin, onClose, onReuse }: Props) 
         <section className="video-detail-stage" aria-label="Video player"
           onClick={event => { if (event.target === event.currentTarget) void close(); }}>
           <div className="viewer-frame" style={{ aspectRatio: dimensions, width: `min(100%, ${dimensions * 100}cqh)` }}>
-            <VideoPreview project={project} expanded />
+            <VideoPreview captionHost={setCaptionHost} playerRef={player} project={project} expanded />
           </div>
         </section>
         <aside className="video-detail-panel">
@@ -104,6 +119,9 @@ export function VideoDetailDialog({ project, origin, onClose, onReuse }: Props) 
             </a>}
             {!project.videoUrl && <p>{project.errorMessage || project.jobStage || project.detail}</p>}
           </div>
+          {project.kind === "highlights" && project.videoUrl && (project.status === "Ready" || project.status === "Completed") && (
+            <TranscriptPanel host={captionHost} key={project.id} projectId={project.id} player={player} />
+          )}
           <div className="viewer-bottom">
             <span role="status">{notice}</span>
             <div className="viewer-tags">
