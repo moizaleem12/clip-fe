@@ -90,16 +90,17 @@ p {
   transform: translateY(-1px);
 }
 .button--primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--brand-start);
+  color: var(--brand-ink);
   box-shadow: var(--shadow-xs);
 }
 .button--primary:hover {
-  background: color-mix(in oklch, var(--primary) 90%, var(--foreground));
+  filter: brightness(1.08);
 }
 .button--secondary {
-  border-color: var(--border);
-  background: var(--background);
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--secondary-foreground);
 }
 .button--ghost {
   background: transparent;
@@ -118,5 +119,3 @@ p {
 .icon-button:hover {
   background: var(--accent);
 }
-
-

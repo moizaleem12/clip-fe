@@ -23,6 +23,7 @@
   background: white;
 }
 .video-detail-dialog .caption-settings [aria-checked=true] { background: var(--primary); justify-content: end; }
+.caption-settings [aria-checked=true]::before { background: var(--primary-foreground); }
 .caption-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
 .video-detail-dialog .caption-presets button {
   display: grid;

@@ -114,12 +114,12 @@ html:has(.video-detail-dialog[open]) { overflow: hidden; }
 .viewer-info dd { color: var(--foreground); text-align: right; }
 .video-detail-dialog .viewer-reuse { margin-top: 16px; width: 100%; min-height: 52px; }
 .video-detail-dialog :is(.viewer-reuse, .viewer-toolbar a) {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--brand-start);
+  color: var(--brand-ink);
 }
 .video-detail-dialog :is(.viewer-reuse, .viewer-toolbar a):hover {
-  background: color-mix(in oklch, var(--primary) 90%, var(--foreground));
-  color: var(--primary-foreground);
+  filter: brightness(1.08);
+  color: var(--brand-ink);
 }
 .viewer-frame .media-placeholder {
   background: var(--muted);

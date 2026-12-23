@@ -9,7 +9,7 @@
   box-shadow: var(--shadow-xl);
 }
 .dialog::backdrop {
-  background: #16201d88;
+  background: rgb(0 0 0 / 50%);
   backdrop-filter: blur(5px);
 }
 .dialog-heading {
@@ -197,7 +197,7 @@
   z-index: 100;
   padding: 12px;
   background: var(--primary);
-  color: white;
+  color: var(--primary-foreground);
   border-radius: var(--radius);
 }
 .skip-link:focus {

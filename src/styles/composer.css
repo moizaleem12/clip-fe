@@ -43,5 +43,5 @@
   cursor: pointer;
 }
 .composer-confirmation:has(:disabled) { cursor: not-allowed; }
-.composer-error { margin: 12px 6px 0; font-size: 14px; color: var(--primary); line-height: 1.6; }
+.composer-error { margin: 12px 6px 0; font-size: 14px; color: var(--destructive); line-height: 1.6; }
 
