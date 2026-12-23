@@ -280,3 +280,49 @@ test("word timings respect silence and exact seek boundaries", () => {
   assert.equal(frameAt(frames, 2), undefined);
   assert.deepEqual(frameAt(frames, 3).words, ["here"]);
 });
+
+function configureUpload(t) {
+  const previous = process.env.NEXT_PUBLIC_PROJECT_UPLOAD_PATH;
+  t.after(() => {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_PROJECT_UPLOAD_PATH;
+    else process.env.NEXT_PUBLIC_PROJECT_UPLOAD_PATH = previous;
+  });
+  process.env.NEXT_PUBLIC_PROJECT_UPLOAD_PATH = "/api/v1/projects/upload";
+  return new File(["sample"], "sample.mp4", { type: "video/mp4" });
+}
+
+test("upload posts the original file as multipart and maps a queued job", async t => {
+  const file = configureUpload(t);
+  const signal = new AbortController().signal;
+  const queued = { ...project, status: "pending", job_status: "queued", source_url: null };
+  const fetchMock = mockResponse(t, { project: queued }, 202);
+  const result = await api.uploadProjectVideo(file, signal);
+  assert.ok(isProjectIngestionActive(map(result)));
+  const [url, init] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url, api.getApiBaseUrl() + "/api/v1/projects/upload");
+  assert.equal(init.method, "POST");
+  assert.equal(init.signal, signal);
+  assert.equal(init.headers["Content-Type"], undefined);
+  assert.equal(init.body.get("file").name, file.name);
+  assert.equal(await init.body.get("file").text(), "sample");
+  assert.equal(init.body.get("rights_confirmed"), "true");
+});
+
+test("uploads require an enabled API path and a valid file", async t => {
+  const file = configureUpload(t);
+  const fetchMock = mockResponse(t, {});
+  const send = f => api.uploadProjectVideo(f, new AbortController().signal);
+  await assert.rejects(send(new File([], "empty.mp4", { type: file.type })), /non-empty/);
+  process.env.NEXT_PUBLIC_PROJECT_UPLOAD_PATH = "";
+  await assert.rejects(send(file), /unavailable/);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+test("upload preserves rejection details and rejects missing projects", async t => {
+  const file = configureUpload(t);
+  const send = () => api.uploadProjectVideo(file, new AbortController().signal);
+  const mock = mockResponse(t, { detail: "Unsupported video" }, 422);
+  await assert.rejects(send(), { status: 422, message: "Unsupported video" });
+  mock.mock.mockImplementation(async () => Response.json({ project: {} }));
+  await assert.rejects(send(), { code: "invalid_response" });
+});

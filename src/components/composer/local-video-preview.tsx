@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/src/components/ui/button";
+import { VideoUpload, type UploadTarget } from "./video-upload";
 import { Icon } from "@/src/components/ui/icon";
 import { SelectMenu } from "@/src/components/ui/select-menu";
 import { moodOptions } from "@/src/lib/composer-options";
@@ -12,6 +12,7 @@ import { LocalSubtitles, type Cue } from "./local-subtitles";
 
 type Props = {
   file: File;
+  uploadTarget?: UploadTarget;
   ratio: BackendAspectRatio;
   mood: BackendContentStyle;
   onRatio: (value: BackendAspectRatio) => void;
@@ -20,7 +21,7 @@ type Props = {
   onRemove: () => void;
 };
 
-export function LocalVideoPreview({ file, ratio, mood, onRatio, onMood, onChoose, onRemove }: Props) {
+export function LocalVideoPreview({ file, uploadTarget, ratio, mood, onRatio, onMood, onChoose, onRemove }: Props) {
   const [recipe, setRecipe] = useState(initialRecipe);
   const change = (patch: Partial<Recipe>) => setRecipe(previous => ({...previous, ...patch}));
   const [portrait, setPortrait] = useState(false);
@@ -167,8 +168,8 @@ export function LocalVideoPreview({ file, ratio, mood, onRatio, onMood, onChoose
           <div>{recipe.language} · {recipe.genre} · {mood} · {recipe.clipping ? recipe.length : "Full range"} · {previewRatio}</div>
           {recipe.clipping && recipe.prompt && <div>{recipe.prompt}</div>}
         </details>
-        <Button type="button" disabled>Generate clips</Button>
-        <p>Local preview only. Clip generation currently requires a YouTube link.</p>
+        <VideoUpload file={file} ready={Boolean(media) && !failed} target={uploadTarget} />
+
       </section>
     </div>
   );

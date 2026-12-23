@@ -188,7 +188,7 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
       const response = await createProject(requestPayload);
       const created = mapBackendProjectToUi(response.project);
       transcripts.created(created);
-      setProjects(current => [created, ...current.filter(p => p.id !== created.id)]);
+      addProject(created);
       if (nextView) {
         setPromptRequest({ text: "", key: 0 });
         navigate(nextView);
@@ -208,6 +208,10 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
     } finally {
       creatingRef.current = false;
     }
+  }
+
+  function addProject(created: Project) {
+    setProjects(current => [created, ...current.filter(p => p.id !== created.id)]);
   }
 
   async function saveProject(project: Project) {
@@ -256,7 +260,8 @@ export function Workspace({ initialView }: { initialView: "home" | "projects" })
           ) : (
             <section className="creation-stage" aria-labelledby="home-title">
               <div className="composer-heading"><p>cliploom<span>.</span></p><h1 id="home-title">AI Highlights</h1></div>
-              <PromptComposer key={promptRequest.key} initialPrompt={promptRequest.text} mode={mode} onModeChange={setMode} onSave={saveProject} />
+              <PromptComposer key={promptRequest.key} initialPrompt={promptRequest.text} mode={mode} onModeChange={setMode} onSave={saveProject}
+                uploadTarget={{ projects, add: addProject, viewProjects: () => navigate("projects") }} />
             </section>
           )}
         </main>
