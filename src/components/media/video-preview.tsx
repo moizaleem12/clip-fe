@@ -16,9 +16,11 @@ export function VideoPreview({ project, active = false, expanded = false, onPlay
   const [progress, setProgress] = useState(0);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const failed = Boolean(project.videoUrl && failedUrl === project.videoUrl);
-  const poster =
+  const [brokenPoster, setBrokenPoster] = useState<string>();
+  const posterUrl =
     project.posterUrl ||
     (project.kind === "generate" ? `/art/${project.artwork}.svg` : undefined);
+  const poster = posterUrl === brokenPoster ? undefined : posterUrl;
 
   useEffect(() => {
     const player = video.current;
@@ -86,7 +88,7 @@ export function VideoPreview({ project, active = false, expanded = false, onPlay
           {poster ? (
             // Local poster and blob previews must not pass through image optimization.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={poster} alt={project.title} />
+            <img src={poster} alt={project.title} onError={() => setBrokenPoster(poster)} />
           ) : null}
           <span
             className="media-placeholder"
