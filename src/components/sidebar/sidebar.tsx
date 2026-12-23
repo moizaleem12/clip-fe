@@ -50,7 +50,7 @@ export function Sidebar({ projects, onOpenProject, view, expanded, onToggle, onN
       <div className="rail-header">
         {expanded && (
           <button className="rail-brand" onClick={() => onNavigate("home")} aria-label="Cliploom home">
-            {mark}
+            {mark}<span>cliploom</span>
           </button>
         )}
         <button className="rail-toggle" aria-label={toggleLabel} aria-expanded={expanded}

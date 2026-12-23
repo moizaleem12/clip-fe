@@ -35,10 +35,31 @@ export function ProjectLibrary({ projects, state, onRetry, onStart, onOpen, onRe
     <section className="project-library" aria-labelledby="projects-title">
       <div className="section-heading">
         <div>
-          <h2 id="projects-title">Your projects</h2>
+          <h2 id="projects-title">Your projects
+            {visible.length > 0 && <span className="projects-count">{visible.length}</span>}
+          </h2>
           <p>Track your highlights projects and preview source videos.</p>
         </div>
+        {(visible.length > 0 || state === "loading") && (
+          <label className="search-field">
+            <Icon name="search" size={17} />
+            <input disabled={!visible.length} value={query} onChange={event => { setPreviewId(null); setQuery(event.target.value); }}
+              placeholder="Search projects…" aria-label="Search projects" />
+          </label>
+        )}
       </div>
+      {videoGenerationEnabled && visible.length > 0 && (
+        <div className="library-toolbar">
+          <div className="filter-tabs" aria-label="Filter projects">
+            {Object.entries({ all: "All projects", highlights: "Highlights", generate: "AI videos" }).map(([id, label]) => (
+              <button key={id} aria-pressed={filter === id} className={filter === id ? "selected" : ""}
+                onClick={() => setFilter(id)}>
+                {label}{id === "all" && <span>{visible.length}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {state === "loading" && !visible.length && (
         <ProjectSkeleton />
       )}
@@ -52,25 +73,6 @@ export function ProjectLibrary({ projects, state, onRetry, onStart, onOpen, onRe
       )}
       {visible.length > 0 && (
         <>
-          <div className="library-toolbar">
-            {videoGenerationEnabled ? (
-              <div className="filter-tabs" aria-label="Filter projects">
-                {Object.entries({ all: "All projects", highlights: "Highlights", generate: "AI videos" }).map(([id, label]) => (
-                  <button key={id} aria-pressed={filter === id} className={filter === id ? "selected" : ""}
-                    onClick={() => setFilter(id)}>
-                    {label}{id === "all" && <span>{visible.length}</span>}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <span>{visible.length} {visible.length === 1 ? "project" : "projects"}</span>
-            )}
-            <label className="search-field">
-              <Icon name="search" size={17} />
-              <input value={query} onChange={event => { setPreviewId(null); setQuery(event.target.value); }}
-                placeholder="Search projects…" aria-label="Search projects" />
-            </label>
-          </div>
           <div className="project-grid">
             {filtered.map(project => (
               <ProjectCard

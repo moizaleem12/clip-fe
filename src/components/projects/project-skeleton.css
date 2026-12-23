@@ -6,9 +6,6 @@
   border-radius: 5px;
   background: var(--placeholder);
 }
-.project-skeleton .count { width: 86px; height: 16px; }
-.project-skeleton .search-field { width: 100%; min-height: 36px; }
-.project-skeleton .search { width: 58%; height: 10px; }
 .project-skeleton .project-thumbnail {
   background: color-mix(in srgb, var(--foreground) 6%, var(--surface-raised));
 }

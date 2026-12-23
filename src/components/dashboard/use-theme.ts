@@ -14,11 +14,16 @@ function isDark() {
 }
 
 function subscribe(update: () => void) {
-  window.addEventListener(changed, update);
-  window.addEventListener("storage", update);
+  function syncTheme() {
+    document.documentElement.classList.toggle("dark", isDark());
+    update();
+  }
+  syncTheme();
+  window.addEventListener(changed, syncTheme);
+  window.addEventListener("storage", syncTheme);
   return () => {
-    window.removeEventListener(changed, update);
-    window.removeEventListener("storage", update);
+    window.removeEventListener(changed, syncTheme);
+    window.removeEventListener("storage", syncTheme);
   };
 }
 
